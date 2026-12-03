@@ -7,6 +7,9 @@
  * phase is non-trivial (Atomic Injunction lives there) and folding it into Plan
  * breaks the brand promise.
  *
+ * v0.6: the review step (visual + conformance) runs at the end of Implement,
+ * so it is folded into that card rather than added as a fifth column.
+ *
  * Static Astro. Layout uses a 4-column grid on lg+ with HITL badges floating
  * between phase cards. On mobile the grid stacks vertically and the badges
  * become inline pill chips between cards.
@@ -63,8 +66,8 @@ const phases: Phase[] = [
   {
     num: '4',
     title: 'Implement',
-    desc: 'Context-Pinned execution, verification commands',
-    output: 'Output: shipped code + traceability.md',
+    desc: 'Context-Pinned execution, then visual + conformance review',
+    output: 'Output: reviewed code + traceability.md',
     icon: 'lucide:cpu',
     accent: {
       icon: 'bg-emerald-900/50 text-emerald-400 border-emerald-500/30',
