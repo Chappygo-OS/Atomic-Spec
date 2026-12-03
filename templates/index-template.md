@@ -4,6 +4,21 @@
 **Spec**: [Link to spec.md](./spec.md)
 **Plan**: [Link to plan.md](./plan.md)
 **Matrix**: [Link to traceability.md](./traceability.md)
+**Phase**: Implementing
+**UI Feature**: [yes/no — copied from plan.md by /atomicspec.tasks (v0.6+)]
+
+<!--
+  (v0.6+) Phase ∈ Implementing | Reviewing | Complete — keep this exact
+  `**Phase**: <value>` line; scripts read it.
+    Implementing — set by /atomicspec.tasks; also restored by
+                   scripts/*/register-task whenever a review fix or change task
+                   is appended (Complete/Reviewing → Implementing).
+    Reviewing    — feature-level review (Phase 8.2 / 8.3 or /atomicspec.review) in progress.
+    Complete     — set by /atomicspec.implement after Final Verification
+                   (check-review passed). check-review's optional TaskCompleted
+                   hook only blocks when Phase = Complete.
+  Pre-v0.6 dashboards may say "Implementation" — read it as Implementing.
+-->
 
 ## Lifecycle Markers
 
@@ -46,4 +61,20 @@ _Need guidance on specific rules?_
   4. Execute the work.
   5. Verify using the command.
   6. Return here and mark as ✅ Done.
+  7. (v0.6+) Also pick up open rows in "Appended Tasks" below — review fix
+     and change tasks are worked exactly like the tasks above.
 -->
+
+## Appended Tasks (v0.6+)
+
+<!--
+  Review fix tasks (T-100–T-199, from /atomicspec.review) and change tasks
+  (T-200–T-299, from /atomicspec.change). Rows are APPENDED by
+  scripts/{bash,powershell}/register-task --commit only — never by
+  /atomicspec.tasks and never by hand. This table stays the LAST section of the
+  file so the script can append at end of file.
+  Kind ∈ review_fix | change. Requirement ∈ FR-xxx | REVIEW:<report>#<row> | CH-NNN.
+-->
+
+| ID | Kind | Requirement | Description | Status |
+| -- | ---- | ----------- | ----------- | ------ |

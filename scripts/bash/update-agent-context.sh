@@ -501,6 +501,58 @@ update_existing_agent_file() {
     return 0
 }
 #==============================================================================
+# Project Map (v0.6+)
+#==============================================================================
+
+# Prints the `## Project Map (v0.6+)` section: pointers to the project-level
+# artifacts an agent should read before working outside /atomicspec.* commands.
+# Only paths that exist are listed; without an inventory a hint is printed.
+build_project_map() {
+    local r="$REPO_ROOT"
+    echo "## Project Map (v0.6+)"
+    echo ""
+    [[ -f "$r/specs/_defaults/registry.yaml" ]] && echo "- Registry: \`specs/_defaults/registry.yaml\`"
+    [[ -f "$r/specs/_inventory/inventory.yaml" ]] && echo "- Inventory: \`specs/_inventory/inventory.yaml\`"
+    if compgen -G "$r/specs/_inventory/features/*.yaml" >/dev/null 2>&1; then
+        echo "- Inventory fragments: \`specs/_inventory/features/*.yaml\`"
+    fi
+    [[ -f "$r/specs/_inventory/codebase-map.md" ]] && echo "- Codebase map: \`specs/_inventory/codebase-map.md\`"
+    [[ -f "$r/specs/_defaults/design-brief.md" ]] && echo "- Design brief (UI work): \`specs/_defaults/design-brief.md\`"
+    [[ -f "$r/specs/_defaults/design-tokens.json" ]] && echo "- Design tokens: \`specs/_defaults/design-tokens.json\`"
+    [[ -f "$r/specs/_defaults/adhoc-log.md" ]] && echo "- Ad-hoc log: \`specs/_defaults/adhoc-log.md\`"
+    if [[ ! -f "$r/specs/_inventory/inventory.yaml" && ! -f "$r/specs/_inventory/codebase-map.md" ]] \
+        && ! compgen -G "$r/specs/_inventory/features/*.yaml" >/dev/null 2>&1; then
+        echo "- No project inventory yet -- run \`/atomicspec.inventory\` to build it."
+    fi
+    echo ""
+}
+
+# Replaces (or inserts) the Project Map section in an agent file. Placed just
+# before the orientation block (or the manual-additions markers, else at EOF);
+# never touches content between the MANUAL ADDITIONS markers.
+apply_project_map() {
+    local target_file="$1"
+    local map_file tmp
+    map_file=$(mktemp) || return 1
+    tmp=$(mktemp) || { rm -f "$map_file"; return 1; }
+    build_project_map > "$map_file"
+    awk -v mf="$map_file" '
+        function emit() { if (!done) { while ((getline l < mf) > 0) print l; close(mf); done = 1 } }
+        /^<!-- MANUAL ADDITIONS START -->/ { inman = 1 }
+        /^<!-- MANUAL ADDITIONS END -->/ { inman = 0 }
+        !inman && /^## Project Map \(v0\.6\+\)[[:space:]]*$/ { skip = 1; next }
+        skip && (/^## / || /^<!-- /) { skip = 0 }
+        skip { next }
+        !inman && !done && (/^<!-- ATOMIC-SPEC-ORIENTATION:v[0-9]+:START -->/ || /^<!-- MANUAL ADDITIONS START -->/) { emit() }
+        { print }
+        END { if (!done) { print ""; emit() } }
+    ' "$target_file" > "$tmp" && mv "$tmp" "$target_file"
+    local rc=$?
+    rm -f "$map_file" "$tmp"
+    return $rc
+}
+
+#==============================================================================
 # Main Agent File Update Function
 #==============================================================================
 
@@ -570,7 +622,10 @@ update_agent_file() {
             return 1
         fi
     fi
-    
+
+    # v0.6+: refresh the Project Map pointer section (best-effort).
+    apply_project_map "$target_file" || log_warning "Could not update Project Map section in $target_file"
+
     return 0
 }
 

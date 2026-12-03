@@ -180,6 +180,28 @@ packs:
         rationale: "Server state covers most needs; minimal client state on top."
         tier: should
 
+      - field: frontend.state_architecture
+        prompt: "Where does state live? (v0.6+)"
+        options: [server_cache_plus_local_ui, global_store, mixed]
+        default: server_cache_plus_local_ui
+        rationale: "Keep server data in the fetching cache and UI state local; global stores for everything is the #1 source of stale-data bugs."
+        tier: should
+
+      - field: code_patterns.dto_strategy
+        prompt: "How do data shapes cross the API boundary? (v0.6+)"
+        options: [separate_dtos, shared_contract_types, generated_from_schema, entities_exposed]
+        default: generated_from_schema
+        rationale: "Types generated from the OpenAPI/GraphQL contract can't drift between client and server; exposing ORM entities leaks internals."
+        expander: "Decides whether request/response shapes are their own types (DTOs), one shared package, generated from the contract, or the raw database entities. The conformance review checks code against this."
+        tier: should
+
+      - field: code_patterns.mapping_approach
+        prompt: "How are entities mapped to DTOs? (v0.6+)"
+        options: [manual_mappers, mapping_library, codegen, none]
+        default: manual_mappers
+        rationale: "Explicit mapper functions are greppable and testable; adopt a library only when the mapping volume justifies it."
+        tier: should
+
   # ====================================================================
   # mobile — native, react_native, or flutter
   # Fires when target_platform.primary == mobile
@@ -253,6 +275,13 @@ packs:
         options: ["enabled", "disabled"]
         default: "enabled"
         rationale: "Modern UX expectation; trivial to wire up."
+        tier: should
+
+      - field: code_patterns.dto_strategy
+        prompt: "How do data shapes cross the API boundary? (v0.6+)"
+        options: [separate_dtos, shared_contract_types, generated_from_schema, entities_exposed]
+        default: generated_from_schema
+        rationale: "Generated client models keep the app in sync with the backend contract across app-store release lag."
         tier: should
 
   # ====================================================================

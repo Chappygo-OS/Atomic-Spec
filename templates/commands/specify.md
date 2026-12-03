@@ -69,13 +69,33 @@ Given that feature description, do this:
 
    **NOTE**: Downstream commands (`/atomicspec.plan`, `/atomicspec.build`, etc.) will inherit this platform setting from the spec. This ensures consistent platform context throughout the entire feature lifecycle.
 
+   e. **UI Surface (v0.6+ — per feature, inferred, NOT taken from the project platform)**:
+      Platform is project-level; whether *this feature* has a user-facing UI is not. A web project still has
+      features that are pure API, jobs, webhooks, migrations or integrations. Decide it from the feature
+      description / attached PRD / brief:
+      - **UI signals**: a user (not "the system") sees, opens, clicks, fills in or navigates something; named
+        pages, screens, views, forms, dialogs, dashboards, emails/notifications the user reads; visual states
+        (empty / loading / error); mockups, screenshots or design links attached; "add a button / tab / filter".
+      - **No-UI signals**: only endpoints, CLI commands, background jobs, queues, webhooks, imports/exports,
+        data migrations, SDK/library APIs, infra, performance or security hardening with no visible change;
+        actors are only services or other systems; Platform = Backend-only.
+      - A backend change consumed by an *existing* screen with no change to what the user sees → `no`.
+        If the user-visible behaviour of a screen changes (new field, new state, new message) → `yes`.
+      - **Decide**: clear signals one way → record it without asking, with a one-line evidence quote.
+        Mixed or no signals → ask ONE AskUserQuestion: "Does this feature add or change anything a user
+        sees? (Yes — UI work / No — backend, API, job or tooling only)". Never default to `yes` just
+        because the project platform is Web/mobile, and never default to `no` just because the text is short.
+      - Write `**UI Surface**: yes|no — <evidence>` in the spec header right after Platform.
+      `/atomicspec.plan` derives `**UI Feature**` from it; only `yes` triggers Visual Direction, screens.md,
+      Design Slices and the Visual Review.
+
 0.5. **Phase 1 Prelude — Efficiency Hint (v0.4+)** _(advisory)_
 
    Run: `atomicspec select-model --phase coordinator`
 
    If a non-empty model name is printed (e.g., `claude-haiku-4-5`), the project has configured an advisory tier for coordinator-role turns like this one; agents that support per-turn model selection (Claude Code subagent `Task` tool) MAY honor it. If the command prints nothing, `registry.efficiency.advisor_enabled` is `false` (v0.4 default) or the efficiency block is absent — proceed with default behavior. Byte-for-byte v0.3 compatibility is preserved in the empty case.
 
-   Advisory only: does not affect Directive 3 pinning, gate criteria, or any downstream step. Per-feature measurement lands in v0.4.1.
+   Advisory only: does not affect Directive 3 pinning, gate criteria, or any downstream step. Per-feature measurement lands in a later release.
 
 1. **Check Project Defaults Registry** (per Constitution Directive 7):
 
@@ -105,6 +125,64 @@ Given that feature description, do this:
    ```
 
    If registry is empty or doesn't exist, this step is silent (no warning needed here - plan.md handles it).
+
+1.5. **Reuse & Overlap scan — purpose level (v0.6+)**:
+
+   Runs once the feature description is understood and BEFORE the branch is created, so a
+   "this already exists" answer costs nothing. This is the **purpose-level** check only; per-artifact
+   decisions happen later in `/atomicspec.plan` (`## Reuse Decisions`), and code-level duplicates are
+   caught by `/atomicspec.review` and `/atomicspec.cleanup`.
+
+   a. **Extract the jobs**: from the description, list the 1–5 user/system jobs the feature must do
+      (e.g. "let an admin invite a teammate by email", "show pending invites"). Also note candidate
+      screens, endpoints, and nouns (entity names, route-like words).
+
+   b. **Read the inventory** (both, when present):
+      - `specs/_inventory/inventory.yaml` (compiled; note its `coverage`)
+      - every `specs/_inventory/features/*.yaml` fragment (work not yet compiled)
+
+      Ignore `status: deprecated` entries unless their `replaced_by` is empty.
+
+   c. **Grep fallback** — ALSO grep the codebase when there is no inventory OR `coverage: partial`
+      ("no entry" ≠ "no code"): route paths / page names / component names / endpoint paths
+      matching the nouns from (a) (e.g. `invite`, `/team`, `InviteModal`). Exclude `node_modules`,
+      build output, `specs/`, `.specify/`. Cap at ~20 hits; read only the matched file names and a
+      few surrounding lines — enough to state the job in one sentence.
+
+   d. **Match by purpose, not name**: an entry overlaps when it already does (all or part of) one of
+      the jobs from (a), even under a different name. Keep at most 8 candidates, strongest first.
+
+   e. **If no inventory exists** and the repo already contains application source code
+      (brownfield), print once and continue — do NOT block:
+      ```
+      No project inventory found. Overlap was checked by grep only.
+      For reliable reuse checks run /atomicspec.inventory (one-time, ~10 min).
+      ```
+      Greenfield repo (no source yet): skip silently with one line "Reuse scan: greenfield — nothing to reuse."
+
+   f. **If overlaps are found**, ask with AskUserQuestion — one question per overlapping entry
+      (batch up to 4 per call):
+      ```
+      Question: "'<id>' (<path>) already does: <purpose>. How should this feature relate to it?"
+      Header: "Reuse"
+      Options:
+        - Label: "Extend existing"
+          Description: "Add the new behavior to <id>; no parallel implementation"
+        - Label: "Reuse as-is"
+          Description: "Use <id> unchanged; the feature builds only what's missing"
+        - Label: "Build new (justify)"
+          Description: "Build a separate one — you'll give the reason, recorded in the spec"
+        - Label: "Replace"
+          Description: "Build a successor; <id> is marked deprecated once the replacement ships"
+      ```
+      "Build new" REQUIRES a one-line justification from the user (ask a follow-up if not given).
+      If every job is fully covered by "Reuse as-is", tell the user the feature may not need a spec
+      and ask whether to continue (they may prefer `/atomicspec.change` or no work at all).
+
+   g. **Hold the result** for step 6, which writes it into spec.md as `## Reuse & Overlap`.
+      `/atomicspec.specify` never edits the inventory — a "Replace" decision is applied when the
+      replacing task is DONE (implement writes the old id with `status: deprecated` +
+      `replaced_by` into the feature's fragment, compiled by `/atomicspec.inventory --refresh`).
 
 2. **Generate a concise short name** (2-4 words) for the branch:
    - Analyze the feature description and extract the most meaningful keywords
@@ -197,6 +275,26 @@ Given that feature description, do this:
     8. Return: SUCCESS (spec ready for planning)
 
 6. Write the specification to SPEC_FILE using the template structure, replacing placeholders with concrete details derived from the feature description (arguments) while preserving section order and headings. **Include the Platform field from step 0 in the header section, immediately after the Status field.**
+
+   **Reuse & Overlap section (v0.6+)** — always write it (from step 1.5). If the template has a
+   `## Reuse & Overlap` placeholder, fill it in place; otherwise insert it immediately before
+   `## Success Criteria` (or append at the end if that heading is absent). Downstream commands find
+   it by heading only. Keep it technology-light (ids and paths are allowed here; it records what
+   already exists, not how to build the new thing):
+
+   ```markdown
+   ## Reuse & Overlap _(v0.6+)_
+
+   **Scan source**: inventory (coverage: full) | inventory (coverage: partial) + grep | grep only (no inventory) | greenfield
+
+   | Existing (id / path) | What it already does | Overlapping job | Decision | Justification |
+   |----------------------|----------------------|-----------------|----------|---------------|
+   | component-invite-modal / src/components/invite-modal.tsx | Lets an admin invite one teammate by email | Invite teammates | Replace | Needs bulk invites + resend; modal can't hold a list |
+   ```
+
+   Decision ∈ `Extend` | `Reuse` | `New` | `Replace` (matching `/atomicspec.plan` Reuse Decisions
+   vocabulary, plus `Replace`). `New` rows MUST carry a justification. With no overlaps, write the
+   Scan source line plus "No overlapping purpose found." — the section's presence proves the scan ran.
 
 7. **Specification Quality Validation**: After writing the initial spec, validate it against quality criteria:
 
@@ -296,6 +394,7 @@ Given that feature description, do this:
    - Spec content has been written to SPEC_FILE
    - Section 7 validation has reached PASS (or user has accepted resolved [NEEDS CLARIFICATION] markers)
    - The Platform field is present in the header
+   - The UI Surface field is present in the header (v0.6+, step 0.e)
 
    Close the authoring lifecycle:
 
@@ -309,7 +408,7 @@ Given that feature description, do this:
 
    If this step is skipped, the NEXT command run (`/atomicspec.clarify`, `/atomicspec.plan`, `/atomicspec.tasks`, or `/atomicspec.implement` — all of them check) will see `spec.md` as `authoring_in_progress` and abort with a resume prompt. This is the cross-phase guard working correctly. A forgotten end stamp blocks downstream work until the user explicitly resumes or marks the spec done.
 
-8. Report completion with branch name, spec file path, checklist results, and readiness for the next phase (`/atomicspec.clarify` or `/atomicspec.plan`).
+8. Report completion with branch name, spec file path, checklist results, the Reuse & Overlap outcome (e.g. "2 overlaps: 1 Extend, 1 Replace" or "no overlap"; plus the `/atomicspec.inventory` hint if no inventory exists), and readiness for the next phase (`/atomicspec.clarify` or `/atomicspec.plan`).
 
 9. **Soft nudge toward `/atomicspec.clarify` (v0.2+)**. After the completion report, print exactly this footer:
 
@@ -332,6 +431,8 @@ Given that feature description, do this:
 
 - Focus on **WHAT** users need and **WHY**.
 - Avoid HOW to implement (no tech stack, APIs, code structure).
+  Exception (v0.6+): `## Reuse & Overlap` may cite existing inventory ids and paths — it records
+  what already exists, and the "No implementation details" checklist item does not apply to it.
 - Written for business stakeholders, not developers.
 - DO NOT create any checklists that are embedded in the spec. That will be a separate command.
 

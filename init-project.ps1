@@ -79,7 +79,7 @@ if ($AIAgent -eq "claude") {
     # placeholder (v0.3+) with the selected agent. Without this substitution,
     # stamp-lifecycle would receive the literal "{{AGENT_NAME}}" string and
     # exit 5 (provider not in allowlist) -- breaking every command.
-    $commandFiles = @("specify", "plan", "tasks", "implement", "analyze", "analyze-competitors", "checklist", "clarify", "constitution", "registry", "taskstoissues", "cleanup")
+    $commandFiles = @("specify", "plan", "tasks", "implement", "analyze", "analyze-competitors", "checklist", "clarify", "constitution", "registry", "taskstoissues", "cleanup", "review", "inventory", "change")
     foreach ($cmd in $commandFiles) {
         $sourceFile = Join-Path $sourceCommandsPath "$cmd.md"
         $targetFile = Join-Path $claudeCommandsPath "atomicspec.$cmd.md"

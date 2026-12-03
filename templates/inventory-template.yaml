@@ -1,0 +1,172 @@
+# ============================================================================
+# PROJECT INVENTORY (v0.6+)
+# ============================================================================
+# Location in a consumer project: specs/_inventory/inventory.yaml
+# Written by:  /atomicspec.inventory (bootstrap | --refresh). Never hand-maintained
+#              per feature — features write FRAGMENTS (see below) and --refresh
+#              compiles them into this file.
+# Read by:     /atomicspec.specify (Reuse & Overlap scan), /atomicspec.plan
+#              (Reuse Decisions), /atomicspec.tasks (Reuse Context, D8),
+#              /atomicspec.review (duplicate purpose), /atomicspec.cleanup
+#              (functional duplicates), and any agent working outside the
+#              commands (orientation block v3).
+#
+# PURPOSE OF THIS FILE
+#   Answer "does something that does this job already exist?" BEFORE new code
+#   is written. One entry per page / route / component / endpoint / service /
+#   store / DTO / job. The `purpose` line is the load-bearing field.
+#
+# TRACEABILITY
+#   Lives under specs/, so it is exempt from reverse-traceability
+#   (check-traceability never treats specs/** as orphan code).
+#
+# GRACEFUL DEGRADATION
+#   Missing file = "no inventory". Every consumer falls back to grep-based
+#   scanning. `coverage: partial` means "no entry" != "no code" — consumers
+#   MUST also grep before concluding something does not exist.
+# ============================================================================
+
+version: 1
+
+# ISO 8601 UTC timestamp of the last bootstrap / --refresh that wrote this file.
+generated: null               # e.g. 2026-12-02T10:15:00Z
+
+# partial | full
+#   full    = the last scan walked every source root the stack heuristics know
+#             about AND the user confirmed every drafted entry.
+#   partial = some roots skipped, unknown stack, or entries left unconfirmed.
+coverage: partial
+
+sources:
+  # Per-feature fragment files compiled into this file by --refresh.
+  fragments: []               # e.g. [specs/_inventory/features/004-billing.yaml]
+  scan:
+    # How the code scan ran: heuristic (stack-aware) | grep (unknown stack) | none
+    method: none
+    # Source roots walked, relative to repo root.
+    roots: []                 # e.g. [src/app, src/components, api/routes]
+    # Stack hints used by the heuristics (copied from registry when present).
+    stack: []                 # e.g. [nextjs, fastapi, prisma]
+    # ISO 8601 UTC timestamp of the last code scan.
+    scanned_at: null
+
+# ----------------------------------------------------------------------------
+# ENTRY SCHEMA (all fields required unless marked optional)
+# ----------------------------------------------------------------------------
+#   id:       kebab-case, unique across the whole inventory. Stable — never
+#             renamed once other artifacts reference it. Convention:
+#             <kind>-<name>, e.g. page-billing-settings, endpoint-post-invoices.
+#   kind:     page | route | component | endpoint | service | store | dto | job
+#             page      = a user-facing screen (web page / mobile screen)
+#             route     = a navigation route / URL pattern without its own page
+#                         component (redirects, layouts, guards)
+#             component = a reusable UI component
+#             endpoint  = an HTTP / RPC / GraphQL operation
+#             service   = domain / application service, use case, repository
+#             store     = client state store, server cache key family, context
+#             dto       = request / response / contract type, schema
+#             job       = background job, cron, queue consumer, webhook handler
+#   path:     repo-relative path of the defining file (for endpoints you may
+#             append the operation: "api/routes/invoices.py#POST /invoices").
+#   purpose:  ONE sentence describing the JOB it does for a user or for the
+#             system — not what it is. Good: "Lets an admin cancel a
+#             subscription and see the refund amount before confirming."
+#             Bad: "Subscription modal component."
+#   feature:  NNN-slug of the feature that introduced it, or `pre-atomic-spec`
+#             for code that existed before the framework was installed.
+#   status:   active | deprecated
+#   related:  list of ids this entry depends on or is used with (may be []).
+#   replaced_by: (optional) id of the entry that supersedes a deprecated one.
+#   notes:    (optional) one short line — caveats, known limitations.
+# ----------------------------------------------------------------------------
+
+entries:
+  # Example entries — /atomicspec.inventory replaces this list. Delete them in a
+  # real project.
+  - id: page-billing-settings
+    kind: page
+    path: src/app/settings/billing/page.tsx
+    purpose: Lets a workspace owner see the current plan, change it, and download past invoices.
+    feature: pre-atomic-spec
+    status: active
+    related: [component-plan-picker, endpoint-get-invoices]
+
+  - id: component-plan-picker
+    kind: component
+    path: src/components/billing/plan-picker.tsx
+    purpose: Lets a user compare plans side by side and pick one, showing the price delta before confirming.
+    feature: pre-atomic-spec
+    status: active
+    related: []
+
+  - id: endpoint-get-invoices
+    kind: endpoint
+    path: api/routes/invoices.py#GET /invoices
+    purpose: Returns the current tenant's invoices, newest first, paginated, for display and download.
+    feature: 004-billing
+    status: active
+    related: [dto-invoice-summary]
+
+  - id: dto-invoice-summary
+    kind: dto
+    path: packages/contracts/invoice.ts
+    purpose: Carries the invoice fields the UI needs (number, date, total, status, PDF link) without exposing ledger internals.
+    feature: 004-billing
+    status: active
+    related: []
+
+# ============================================================================
+# PER-FEATURE FRAGMENT SHAPE (v0.6+)
+# ============================================================================
+# Location: specs/_inventory/features/<NNN-slug>.yaml
+# Written by: /atomicspec.implement §4.5 — after each DONE task, the task's
+#             `Inventory Entries` field is appended to the feature's fragment
+#             (factual, no HITL, no extra reads under Context Pinning).
+# Compiled by: /atomicspec.inventory --refresh.
+#
+# Same entry schema as above. A fragment entry whose `id` already exists in
+# inventory.yaml is an UPDATE (e.g. status: deprecated + replaced_by, when a
+# feature chose "Replace" in its spec.md `## Reuse & Overlap`). Fragments are
+# append-only while the feature is in progress; --refresh never deletes them.
+#
+#   version: 1
+#   feature: 007-team-invites
+#   entries:
+#     - id: page-team-invites
+#       kind: page
+#       path: src/app/settings/team/invites/page.tsx
+#       purpose: Lets an admin invite teammates by email and resend or revoke pending invites.
+#       feature: 007-team-invites
+#       status: active
+#       related: [endpoint-post-invites]
+#     - id: component-legacy-invite-modal      # existing id = status update
+#       kind: component
+#       path: src/components/invite-modal.tsx
+#       purpose: Lets an admin invite one teammate by email from any page.
+#       feature: pre-atomic-spec
+#       status: deprecated
+#       replaced_by: page-team-invites
+#       related: []
+#
+# ============================================================================
+# CODEBASE MAP OUTLINE (v0.6+)
+# ============================================================================
+# Location: specs/_inventory/codebase-map.md — written by /atomicspec.inventory
+# (bootstrap and --refresh when structure changed). Hard cap: 150 lines.
+# Short, regenerated, prose + bullet lists; never a file dump.
+#
+#   # Codebase Map
+#   _Generated: <ISO-UTC> by /atomicspec.inventory — do not hand-edit; rerun --refresh._
+#
+#   ## Structure
+#   - top-level folders and what lives in each (one line per folder)
+#   ## Architecture
+#   - layers / modules, request flow (UI -> API -> service -> data), entry points
+#   ## Conventions
+#   - naming, file placement, where new pages / components / endpoints / DTOs go
+#     (cross-check with registry `conventions.*`, `code_patterns.*`)
+#   ## Integrations
+#   - external services, SDKs, queues, auth provider, payment provider
+#   ## Concerns
+#   - known duplication, dead areas, risky hotspots, deprecated entries still in use
+# ============================================================================

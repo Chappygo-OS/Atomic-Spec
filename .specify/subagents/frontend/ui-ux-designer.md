@@ -45,3 +45,9 @@ Create distinctive designs that avoid generic "AI aesthetic" patterns:
 - **Details**: Thoughtful micro-interactions and visual hierarchy
 
 Interpret creatively and make unexpected choices that feel genuinely designed for the specific context rather than generic output.
+
+## See also (v0.6+)
+
+- `.specify/subagents/design/visual-direction.md` — design brief interview, 2–3 direction proposals, DTCG tokens, and the implementer UI rules.
+- `.specify/subagents/design/visual-reviewer.md` — separate-context screenshot review (axe, token lint, rubric) used by `/atomicspec.implement` Phase 8.2.
+- Project design brief: `specs/_defaults/design-brief.md` (template `templates/design-brief-template.md`) + `specs/_defaults/design-tokens.json`. When a brief exists, its tokens override the generic aesthetics above.

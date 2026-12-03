@@ -103,7 +103,7 @@ All scripts have PowerShell equivalents in `scripts/powershell/`.
 - **`src/specify_cli/__init__.py` fetches templates from `Chappygo-OS/Atomic-Spec` GitHub Releases** (overridable via `ATOMIC_SPEC_REPO` and `ATOMIC_SPEC_ASSET_PREFIX` env vars). Release automation lives at `.github/workflows/release.yml` — on `v*` tag push it builds per-agent template zips (17 agents × 2 script types) and publishes a GitHub Release. `.github/workflows/publish.yml` then uploads the CLI to PyPI via OIDC Trusted Publishing (environment `pypi`). The `init-project.sh` / `init-project.ps1` installers remain a valid alternative install path that uses this repo's templates directly.
 - **Avoid adding new `tasks.md` references** anywhere. The atomic `tasks/` directory is the only correct output. Canonical per-feature artifacts: `index.md`, `traceability.md`, `tasks/T-XXX-[name].md`. The SDD/governance deep-dive lives in `atomic-traceability-model.md` (was previously `spec-driven.md`).
 
-<!-- ATOMIC-SPEC-ORIENTATION:v2:START -->
+<!-- ATOMIC-SPEC-ORIENTATION:v3:START -->
 ## Atomic Spec Orientation
 
 This project is governed by **Atomic Spec** (Atomic Traceability Model). Any AI
@@ -131,7 +131,7 @@ Run this on every session start, BEFORE picking up any task:
 3. For every artifact in that folder (`spec.md`, `clarify-log.md`, `plan.md`,
    `index.md`, `traceability.md`, `tasks/T-*.md`), run:
    ```
-   scripts/bash/stamp-lifecycle.sh status --artifact <path> --json
+   scripts/bash/stamp-lifecycle.sh status <path> --json
    ```
    or on Windows:
    ```
@@ -152,7 +152,7 @@ Run this on every session start, BEFORE picking up any task:
    precision). This evidence is **required by policy** since v0.3.0. The runtime
    gate (`check-prerequisites --check-orientation`) that would BLOCK Phase 1 on
    missing evidence was originally scoped for v0.3.1 (not released) and now
-   targets v0.4.1 alongside per-feature `baseline record`.
+   is deferred to a later release (it was folded forward from v0.4.1).
 
 ### Lifecycle Markers -- hard rules
 
@@ -171,11 +171,35 @@ Run this on every session start, BEFORE picking up any task:
 
 ### Phase pipeline reminder
 
-`/atomicspec.specify -> /atomicspec.plan -> /atomicspec.tasks -> /atomicspec.implement`
+`/atomicspec.specify -> /atomicspec.plan -> /atomicspec.tasks -> /atomicspec.implement -> /atomicspec.review`
 
 Each phase has gate criteria enforced by
 `scripts/{bash,powershell}/check-prerequisites.{sh,ps1}`. Do not jump phases.
-If a gate fails, fix the failure -- do not work around it.
+If a gate fails, fix the failure -- do not work around it. `/atomicspec.review`
+runs in a fresh context; `check-review` gates feature completion.
+
+### Working outside /atomicspec.* commands (v0.6+)
+
+Read first, always: `specs/_defaults/registry.yaml`; `specs/_inventory/inventory.yaml`,
+`specs/_inventory/features/*.yaml` and `specs/_inventory/codebase-map.md` (if
+present); `specs/_defaults/design-brief.md` for any UI work. Then triage:
+
+- **Tier 1 -- Fast** (ALL must hold): <=3 files; no new page/route/endpoint/
+  component/dependency; no structural (Directive 7) decision; no change to
+  documented behavior beyond fixing an obvious bug. -> Do it inline, follow the
+  registry/brief, run the existing tests, and append ONE line to
+  `specs/_defaults/adhoc-log.md`:
+  `YYYY-MM-DD | provider | file1, file2 | why`
+- **Tier 2 -- Change** (bug fix with unclear cause, or a behavior change inside
+  an existing feature) -> `/atomicspec.change` (change record with Current /
+  Expected / Unchanged behavior, reproduce-first test proven RED, scoped review).
+- **Tier 3 -- Feature** -> `/atomicspec.specify` when there is a new page/route/
+  endpoint/capability, any Directive 7 structural decision, a new dependency,
+  cross-feature impact, or >3 files of new behavior.
+
+Escalate the moment a higher-tier trigger appears mid-way -- never "just do it".
+Ask the user whenever the registry, inventory, or brief don't answer the
+question (Directives 5/7).
 
 ### When in doubt
 
@@ -195,5 +219,7 @@ If a gate fails, fix the failure -- do not work around it.
 - Modifying the registry without an entry in `specs/_defaults/changelog.md`
   (Directive 7).
 - Hand-writing lifecycle stamps. ALWAYS via `stamp-lifecycle` script.
+- Implementing tasks in a context that used the review carve-out (review runs
+  in a separate context; fix tasks run under normal Context Pinning).
 
-<!-- ATOMIC-SPEC-ORIENTATION:v2:END -->
+<!-- ATOMIC-SPEC-ORIENTATION:v3:END -->

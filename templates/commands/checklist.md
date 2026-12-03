@@ -36,7 +36,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Registry Protocol (Constitution Directive 7)
 
-Follow `_registry-protocol.md`:
+Follow `templates/commands/_registry-protocol.md`:
 
 - **On entry**: Read `specs/_defaults/registry.yaml`. Focus on sections relevant to checklist authoring — `governance.quality_gates`, `testing.*`, `conventions.*`, and any project-wide acceptance-criteria standards the registry already encodes.
 - **During**: If the checklist surfaces a quality dimension or gate that should apply to every feature (e.g., "all API specs must quantify rate limits"), apply Scenario A/B/C from the protocol (re-use, add-to-registry via HITL, or deviate with documentation).

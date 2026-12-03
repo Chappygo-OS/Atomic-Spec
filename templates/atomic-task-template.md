@@ -2,8 +2,24 @@
 
 **Status**: Pending
 **Created**: [DATE] | **Completed**: N/A
-**User Story**: [STORY ID] (e.g., US1)
-**Requirement**: [REQ ID] (e.g., FR-005)
+**User Story**: [STORY ID] (e.g., US1; `REVIEW` for review fix tasks; `CH-NNN` for change tasks)
+**Requirement**: [REQ ID] (e.g., FR-005 | REVIEW:<report>#<row> | CH-NNN)
+**Task Target**: [feature | wiring | unit_test | integration_test | e2e_test | setup | review_fix | change]
+**TDD Phase**: [red | green | n/a]
+
+<!--
+  (v0.6+) Task Target says WHAT kind of task this is; tooling (verify-depth,
+  implement's TDD handling, review) reads this field — never the task number.
+  review_fix (T-100–T-199) and change (T-200–T-299) tasks are only created via
+  scripts/{bash,powershell}/register-task (see /atomicspec.tasks
+  "Append-only Task Registration (v0.6+)").
+  TDD Phase: `red` = test-first task whose Command must FAIL (proven by
+  scripts/*/tdd-red-check); `green` = the paired implementation task whose
+  Command includes the red test and must PASS; `n/a` otherwise.
+  Legacy tasks without these lines: wiring = T-037..39/57..59/77..79, else feature.
+-->
+
+**Target Layer**: [backend | frontend | mobile | shared]
 
 ## Lifecycle Markers
 
@@ -48,6 +64,18 @@
 | `database.tenancy_model` | [e.g., shared_db_tenant_id, separate_schema] |
 | `conventions.files` | [e.g., kebab-case, snake_case, PascalCase] |
 | `conventions.variables` | [e.g., camelCase, snake_case] |
+| `code_patterns.dto_strategy` | (v0.6+, API/DTO/data-model tasks) [e.g., separate_dtos, shared_contract_types] |
+| `code_patterns.mapping_approach` | (v0.6+, API/DTO tasks) [e.g., manual_mappers, codegen] |
+| `code_patterns.shared_types_location` | (v0.6+, API/DTO tasks) [e.g., packages/contracts] |
+| `code_patterns.validation_boundary` | (v0.6+, validation tasks) [edge_only, edge_and_domain] |
+| `frontend.state_architecture` | (v0.6+, frontend/mobile state tasks) [server_cache_plus_local_ui, global_store, mixed] |
+| `testing.approach` | (v0.6+, only when TDD Phase ≠ n/a) [test_first] |
+
+<!--
+  (v0.6+) Include the extra rows only when relevant to this task; delete the rest.
+  A relevant key that is null in the registry is embedded as
+  "null — follow plan.md: <decision>".
+-->
 
 ### Domain Rules (from subagent/station)
 
@@ -74,6 +102,36 @@
 # Relevant endpoints for this task
 [METHOD] [PATH] → [function](params)
 ```
+
+### Design Slice (from design brief) — v0.6+
+
+<!--
+  REQUIRED for UI tasks (Directive 8); delete for non-UI tasks.
+  Extracted by /atomicspec.tasks from specs/_defaults/design-brief.md so the
+  implementer never reads the brief under Context Pinning. Cap ~25 lines.
+  No brief → "No design brief — follow ui_specs + visual-direction implementer
+  rules" + the 8 condensed rules (see /atomicspec.tasks 4.2.2 step 6).
+-->
+
+- **Tokens**: [token name = value — only those this component needs]
+- **Do / Don't**: [from brief §12, incl. banned clichés]
+- **States**: [hover / focus-visible / disabled / loading; empty / loading / error — from brief §11 + screens.md]
+- **Visual acceptance**: [checkable items from brief §13]
+
+### Reuse Context (from inventory) — v0.6+
+
+<!--
+  Existing artifacts this task must USE or EXTEND — never re-create.
+  Extracted by /atomicspec.tasks from specs/_inventory/inventory.yaml,
+  specs/_inventory/features/*.yaml and plan.md "## Reuse Decisions". Cap 10.
+  No matches → "Reuse Context: no matching inventory entries (...)".
+  No inventory → "Reuse Context: grep-based (no inventory)" + grep hits.
+  Omit only for setup tasks.
+-->
+
+| Id | Kind | Path | Purpose | Decision |
+|----|------|------|---------|----------|
+| [inventory id] | [kind] | [path] | [one-sentence purpose] | [Reuse \| Extend] |
 
 ### Feature Summary
 
@@ -141,6 +199,20 @@
 - [Input/Output signature]
 - [Station Rule: e.g., "Must use tenant_id in query"]
 
+## Inventory Entries
+
+<!--
+  (v0.6+) What this task ADDS (not what it uses — that is Reuse Context).
+  /atomicspec.implement §4.5 copies these rows into
+  specs/_inventory/features/<NNN-slug>.yaml. Kind ∈ page | route | component |
+  endpoint | service | store | dto | job. Purpose = ONE sentence.
+  Nothing inventory-worthy → replace the table with the single line "None".
+-->
+
+| Kind | Path | Purpose |
+|------|------|---------|
+| [kind] | [exact/path/or/route] | [one sentence: the job it does] |
+
 ## 🔌 Wiring Checklist
 
 <!--
@@ -199,6 +271,13 @@
 **Command**: `[Exact command to run]`
 **Success Criteria**: [What output confirms success]
 
+<!--
+  (v0.6+) Keep the command on this ONE line (backticks are stripped by scripts).
+  TDD Phase: red   → runs ONLY the new test(s); implement runs
+                     scripts/*/tdd-red-check on it and expects it to FAIL.
+  TDD Phase: green → must include the paired red test, which must now PASS.
+-->
+
 ### Integration Verification (if wiring items checked)
 
 <!--
@@ -220,3 +299,8 @@ curl -s http://localhost:3000/new-page | grep -q "Expected Title"
 - [ ] Linter passed
 - [ ] Wiring checklist verified
 - [ ] Integration verification passed
+
+<!--
+  (v0.6+) For `TDD Phase: red` tasks, scripts/*/tdd-red-check appends a
+  "### RED evidence" block (timestamp, command, exit code, output tail) here.
+-->

@@ -52,6 +52,43 @@
 |-------|--------------|---------------------------------------|---------------------------------------|--------|---------------------|
 | T-001 | todo         | —                                     | —                                     | —      | —                   |
 
+## Reviews
+
+<!--
+  (v0.6+) One row per feature-level review report (implement Phase 8.2 Visual
+  Review / 8.3 Conformance Review, or /atomicspec.review). Written by the
+  review role. THE PRESENCE OF THIS HEADING marks the feature as
+  v0.6-governed: scripts/{bash,powershell}/check-review only enforces
+  features whose traceability.md contains "## Reviews". Never delete it.
+  Kind ∈ conformance | visual. Result ∈ Converged | Open (CRITICAL rows OPEN).
+  Report path is relative to this feature folder, e.g.
+  reviews/conformance-2026-12-02T10-15-00Z.md
+-->
+
+| Date | Kind | Report path | Result | Open CRITICAL |
+|------|------|-------------|--------|---------------|
+
+## Review Flags
+
+<!--
+  (v0.6+) Unresolved items from per-task Task Review (implement §4.4) and
+  boundary checks (files changed outside the task's Files to Create/Update).
+  One line per flag, exactly:
+    - [ ] T-XXX | <rule> | <file> | <note>
+  Tick ([x]) when resolved; the conformance review reads open flags.
+-->
+
+## Accepted Deviations
+
+<!--
+  (v0.6+) Registry-default deviations a human accepted during review (the
+  Directive 7 DEVIATION record). Written by the review role after HITL approval;
+  queued into the Phase 9 HITL table, never asked twice.
+-->
+
+| Key | Registry default | Actual | Reason | Approved by (Human, YYYY-MM-DD) | Review report |
+|-----|------------------|--------|--------|---------------------------------|---------------|
+
 <!--
   Orientation Evidence (Directive 9) is stored separately in a per-run
   directory: `orientation-runs/` in this same feature folder. Each Phase 0
@@ -62,6 +99,9 @@
 <!--
   INSTRUCTIONS:
   - Update Requirement Coverage "Status" to ✅ Done when all linked tasks are verified.
+  - (v0.6+) Appended tasks (review fix T-100–T-199, change T-200–T-299) get their
+    Requirement Coverage row from scripts/*/register-task; Requirement ID is
+    FR-xxx, REVIEW:<report>#<row> or CH-NNN, User Story is REVIEW or CH-NNN.
   - The Lifecycle Ledger is script-managed; do not hand-edit.
   - This file proves that we built what was asked AND surfaces handoff state via the Ledger.
 -->

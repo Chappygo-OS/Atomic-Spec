@@ -117,8 +117,19 @@ During the implementation phase (`/atomicspec.implement`):
   - `index.md` (for navigation and context)
   - The specific `T-XXX-[name].md` file assigned to the current task loop
   - `traceability.md` (to update status after completion)
+  - `specs/_defaults/registry.yaml` as a **read-only reference** (Directive 7). The task's embedded Project Standards remain authoritative; if they disagree with the current registry, stop and ask the user. *(v0.6 clarification — the registry was always readable under Directive 7; this line removes the apparent conflict.)*
 
 **Rationale**: This prevents context pollution and ensures focused, verifiable execution.
+
+**Exit-phase carve-outs (v0.6+)** — these run only after every task in the feature is DONE, and only in a context that is NOT implementing tasks. A context that has used any carve-out below may not implement tasks afterwards; fix tasks it creates are executed later under normal Context Pinning.
+
+| Phase (in `/atomicspec.implement`, or `/atomicspec.review` in a fresh session) | May read | May write |
+|---|---|---|
+| 8.2 Visual Review and 8.3 Conformance Review (reviewer context only) | `spec.md` (functional requirements + acceptance criteria only); `plan.md` (decisions, Tech Stack, `## Reuse Decisions`, `## Visual Direction`, `**UI Feature**` / `**Flow Fidelity**`); registry; `specs/_defaults/design-brief.md` + `design-tokens.json`; the inventory (`specs/_inventory/`); `screens.md` (+ `user-flows.md`, `ia-map.md`); the feature diff; `index.md`; `traceability.md`; the feature's task files; check-traceability output; Phase 8.1 results (`reviews/integration-*.md`); previous review reports; `specs/_defaults/adhoc-log.md`; change records; application source files as evidence; screenshots of the running app | Review reports and `reviews/screenshots/`; fix-task files via `register-task` only; `traceability.md` rows in `## Reviews` and `## Accepted Deviations` and ticks in `## Review Flags`; the `index.md` `**Phase**` line and rows written by `register-task`; with `--change`, the change record's `## Review` section and `**Status**` line. Registry and changelog changes are only *queued* in the report's `## Queued for Registry Sync` |
+| 9 Registry Sync | `plan.md` Tech Stack / Decisions sections, registry, the review reports' `## Queued for Registry Sync` sections | `registry.yaml` + `changelog.md` (HITL; queued review outcomes count as already approved) |
+| 10 Reverse-Traceability | `traceability.md`, git diff, `specs/_defaults/adhoc-log.md`, change records | `traceability.md` mapping rows (HITL for structural files) |
+
+Review roles never write application code. The Visual and Conformance reviews run in a separate context (a reviewer subagent, or `/atomicspec.review` in a new session); if the agent cannot spawn one, implementation stops and the user is told to run the review in a fresh session.
 
 #### Directive 4: Gate Compliance
 
@@ -197,6 +208,9 @@ Registry-eligible decisions include not only the fields explicitly enumerated in
 - CI/CD platform and deployment workflow
 - Package manager and runtime version pins
 - Testing framework (unit / integration / E2E)
+- **Data contracts and state architecture** (v0.6+) — DTO strategy, entity↔DTO mapping approach, shared-types location, validation boundary, frontend state architecture (`code_patterns.dto_strategy` etc.)
+- **Visual direction** (v0.6+) — the project design brief and tokens (`ui_specs.visual_direction.*`); a new visual direction, palette, or type system is a structural decision
+- **Reusing vs re-creating** (v0.6+) — building a new page/route/endpoint/component whose purpose duplicates an existing inventory entry requires the same AskUserQuestion as any other structural decision
 - **Efficiency model-tier mapping** (v0.4+) — coordinator/implementer/HITL model assignments used advisorily by `/atomicspec.implement` and its siblings for tier routing. See the `registry.efficiency` block. Purely advisory in v0.4 (`advisor_enabled: false` by default); measurement primitive and default flip land in v0.4.1.
 
 **Definition of "commit"**: writing config or code that encodes the choice (e.g., creating `docker-compose.yml`, adding a dependency to `package.json`, importing a framework module), OR recording the choice in `plan.md` or a task file as a fixed value. Drafting a comment that *discusses* options is not committing.
@@ -283,6 +297,9 @@ Every task file MUST include an "Embedded Context" section containing:
 | **Gate Criteria** | Subagent/Station gate checklists | When domain knowledge exists |
 | **Structural Decision Triggers** (v0.2+) | Directive 7 scope list | When the task may commit to containerization, deployment, framework, infrastructure provider, or domain primitive — so the implementer recognizes the AskUserQuestion trigger under Context Pinning |
 | **Efficiency Tier Hint** (v0.4+) | Derived at read time from `registry.efficiency.model_tiers` + task phase | Optional; defaults to `implementer` when unset. Advisory only — surfaces which tier the coordinator/implementer/HITL split would apply for this task's phase, without changing task selection or gate logic |
+| **Design Slice** (v0.6+) | Extracted from `specs/_defaults/design-brief.md` by `/tasks` | Required for UI tasks. Relevant token values, Do's/Don'ts (incl. banned clichés), component state requirements, visual acceptance criteria (≤ ~25 lines) |
+| **Reuse Context** (v0.6+) | `specs/_inventory/` (compiled inventory + per-feature fragments) and plan.md `## Reuse Decisions` | When existing pages/components/services/DTOs overlap the task. Lists what to use or extend instead of re-creating (≤ 10 entries) |
+| **TDD Phase** (v0.6+) | `registry.testing.approach` | When `test_first`: `red` tasks must be proven failing by `scripts/*/tdd-red-check` before their paired `green` task runs |
 | **Test Strategy Slice** (v0.5+) | Extracted from `plan.md` `## Test Strategy` table by `/tasks`, sliced per task | Required for test-writing tasks (Task Target ∈ {unit_test, integration_test, e2e_test}); optional embed for feature tasks with test-adjacency. Contains framework, coverage target, layer type, fixtures policy — so the implementer executes tests under Context Pinning without reading `plan.md` |
 
 **Graceful Degradation**:
@@ -296,6 +313,8 @@ Not all knowledge sources may exist. Handle gracefully:
 | Station | Embed: "No domain knowledge available" |
 | Contracts | Skip API Context section |
 | Everything | Embed plan.md decisions directly, note limited context |
+| Design brief (v0.6+) | Embed: "No design brief — follow ui_specs + visual-direction implementer rules" |
+| Inventory (v0.6+) | Embed: "Reuse Context: grep-based (no inventory)" with the grep hits |
 
 **NEVER fail task generation due to missing knowledge. Always produce tasks with whatever context is available.**
 
@@ -327,7 +346,7 @@ The Orientation Phase MAY inspect the following artifacts in the active feature 
 The Orientation Phase MUST read these artifacts ONLY through the `stamp-lifecycle status` script:
 
 ```
-scripts/bash/stamp-lifecycle.sh status --artifact <path>
+scripts/bash/stamp-lifecycle.sh status <path>
 scripts/powershell/stamp-lifecycle.ps1 status -Artifact <path>
 ```
 
@@ -341,7 +360,7 @@ The Orientation Phase MUST emit its findings as a per-run file under `specs/<fea
 
 **Enforcement timeline**:
 - **v0.3.0** (this Directive's introduction): the evidence file is REQUIRED by policy. Absence is a Constitution violation but is NOT yet a runtime gate.
-- **Future release (targeting v0.4.1)**: `check-prerequisites.{sh,ps1} --check-orientation` will inspect `orientation-runs/` for a file matching the current session and BLOCK Phase 1 if absent or stale. Originally scoped for v0.3.1, which was not released; the gate now targets v0.4.1 alongside the per-feature `baseline record` work. Marketed claims about Directive 9 enforcement must reflect this disclosure until the gate ships.
+- **Future release (deferred; originally v0.3.1, then v0.4.1)**: `check-prerequisites.{sh,ps1} --check-orientation` will inspect `orientation-runs/` for a file matching the current session and BLOCK Phase 1 if absent or stale. Originally scoped for v0.3.1, which was not released; v0.4.1 was then folded forward into v0.5/v0.6, so the gate remains deferred to a later release alongside the per-feature `baseline record` work. Marketed claims about Directive 9 enforcement must reflect this disclosure until the gate ships.
 
 **Outcomes — exactly three**:
 

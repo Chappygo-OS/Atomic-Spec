@@ -26,7 +26,7 @@ This command creates structured competitive analysis following Station 03 (Disco
 
 ## Registry Protocol (Constitution Directive 7)
 
-Follow `_registry-protocol.md`:
+Follow `templates/commands/_registry-protocol.md`:
 
 - **On entry**: Read `specs/_defaults/registry.yaml`. Focus on `market.*`, `audience.*`, and `positioning.*` sections so the analysis is anchored to the project's established market posture rather than derived in isolation.
 - **During**: If the research surfaces market segments, audience personas, or positioning axes the project has not yet declared, apply Scenario A/B/C from the protocol (re-use, add-to-registry via HITL, or flag a deviation).
@@ -75,6 +75,24 @@ If the registry file is absent, warn and proceed without defaults (graceful degr
    - Wait for user to add files
    - Read and analyze user-provided materials
    - Extract competitor names, pain points, and insights to inform research
+
+5. **Ask whether to include UI benchmarking (optional — v0.6+)**. Use AskUserQuestion (or the agent's
+   equivalent):
+
+   ```
+   Include a UI Benchmark for each competitor?
+   (layout, navigation, density, type/color character, onboarding,
+    empty/loading/error states, CTA placement, forms, responsive, a11y)
+
+   - Yes — add a "UI Benchmark" section per competitor and a
+     "UI Patterns Summary" table in summary.md. /atomicspec.plan
+     Phase 0.8 Step 3.5 (Visual Direction) route (b) reuses it.
+   - No  — business/positioning analysis only (default; v0.5 behavior)
+   ```
+
+   Record the answer as `UI_BENCHMARK=yes|no`. When `no`, skip every step marked
+   "UI Benchmark (optional)" below — the output is identical to the pre-v0.6 command.
+   If the spec's platform is backend-only / CLI, do not ask; set `UI_BENCHMARK=no`.
 
 ## Phase 2: Define Search Frame
 
@@ -178,10 +196,36 @@ For each competitor, create `competitors/[competitor-name].md` with:
 |--------|-----------|-----------------|----------|
 | [G2/Capterra/etc] | [verbatim] | [actual pain] | [low/med/high] |
 
+## UI Benchmark (optional — v0.6+)
+
+<!-- Include only when UI_BENCHMARK=yes. Describe patterns; never copy assets (see Legal guard). -->
+
+| Field | Observation |
+|-------|-------------|
+| Layout pattern | [shell: top bar / left rail / split view; content width] |
+| Navigation model | [tabs / rail / command palette / breadcrumbs] |
+| Density | [compact / comfortable; row & control heights] |
+| Type / color character | [serif/sans/mono, contrast, dominant vs accent — described, not copied] |
+| Onboarding | [first-run flow, checklist, sample data] |
+| Empty / loading / error states | [how each is handled; skeleton vs spinner] |
+| Primary CTA placement | [where the main action lives on key screens] |
+| Forms | [inline validation, layout, error copy style] |
+| Responsive behavior | [what collapses at 375 / 768] |
+| Accessibility notes | [focus visibility, contrast, keyboard support observed] |
+
+- **Borrow (pattern)**: [structural idea worth adopting]
+- **Avoid (brand-specific)**: [their identity elements, or patterns that hurt users]
+- **Screenshots**: [`competitive-analysis/ui-screenshots/[name]-[screen].png` — public pages only]
+
 ## Notes
 
 [Additional observations]
 ```
+
+**UI Benchmark (optional)** — when `UI_BENCHMARK=yes`, fill the section above from public sources only:
+Mobbin / Refero MCP servers if available, otherwise public marketing pages, public docs, public
+app-store screenshots and public demos. Respect Terms of Service: no scraping, no logging in to
+accounts, no bypassing paywalls. Save any screenshots under `competitive-analysis/ui-screenshots/`.
 
 ## Phase 4: Mine User Pains
 
@@ -285,6 +329,17 @@ What everyone does (table stakes):
 | Willingness to pay | |
 | Operational risk | |
 
+## UI Patterns Summary
+
+<!-- Optional — v0.6+. Include only when UI_BENCHMARK=yes. Consumed by
+     /atomicspec.plan Phase 0.8 Step 3.5 (Visual Direction) route (b). -->
+
+| Pattern | Seen at | Recommendation |
+|---------|---------|----------------|
+| [e.g. left rail + command palette] | [Competitor A, C] | [adopt / adapt / avoid — why] |
+| [e.g. inline empty-state CTA] | [Competitor B] | [...] |
+| [e.g. skeleton loading on tables] | [Most] | [table stakes — adopt] |
+
 ## Gate Checklist (Station 03)
 
 - [ ] >= 5 direct competitors benchmarked
@@ -305,6 +360,10 @@ Validate against Station 03.4.5 Gate Criteria:
 5. **1 recommended wedge selected**
 
 If any gate fails, iterate to fill gaps before presenting to user.
+
+**UI Benchmark (optional)** — when `UI_BENCHMARK=yes`, also check (advisory, not a Station 03 gate):
+every benchmarked competitor has a filled `## UI Benchmark` section, and `summary.md` has a
+`## UI Patterns Summary` with at least 3 patterns. A missing UI section never blocks acceptance.
 
 ## Phase 7: HITL - User Review
 
@@ -370,3 +429,12 @@ only. This is by design - no analysis means no competitive influence.
 - Summary must pass all gate criteria before user review
 - If user rejects, DELETE everything - no partial state
 - Downstream commands check for `competitive-analysis/summary.md` existence
+- UI Benchmark is opt-in (Phase 1 step 5). Declining it leaves the command's behavior and output
+  unchanged. `/atomicspec.plan` Phase 0.8 Step 3.5 reads `## UI Patterns Summary` only if present.
+
+## Legal Guard (UI Benchmark)
+
+Benchmark **patterns and structure** only. Never copy logos, wordmarks, icon sets, illustrations,
+marketing or UI copy, an exact palette + type pairing from a single competitor, or a pixel-close
+layout. Screenshots are internal research artifacts — never ship them. Respect each site's Terms of
+Service; no scraping behind logins.

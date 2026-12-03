@@ -25,6 +25,7 @@ param(
     [switch]$CheckGates,
     [ValidateSet('tasks', 'implement')]
     [string]$GateContext,
+    [string]$FeatureDir,
     [switch]$Help
 )
 
@@ -44,6 +45,8 @@ OPTIONS:
   -PathsOnly          Only output path variables (no prerequisite validation)
   -CheckGates         Validate Knowledge Station gate criteria (blocks on failure)
   -GateContext CTX    Gate context: 'tasks' or 'implement' (which gates to check)
+  -FeatureDir DIR     Use DIR as the feature folder instead of the branch-derived
+                      one (v0.6+; e.g. specs/_changes - no spec.md/plan.md needed)
   -Help               Show this help message
 
 EXAMPLES:
@@ -82,8 +85,33 @@ if (-not $env:ATOMIC_SPEC_NO_INJECT) {
 
 # Get feature paths and validate branch
 $paths = Get-FeaturePathsEnv
+$script:IsChangesDir = $false
 
-if (-not (Test-FeatureBranch -Branch $paths.CURRENT_BRANCH -HasGit:$paths.HAS_GIT)) {
+if ($FeatureDir) {
+    # v0.6+: explicit feature folder (e.g. the standing maintenance folder
+    # specs/_changes/ used by /atomicspec.change off a feature branch).
+    if (-not (Test-Path -LiteralPath $FeatureDir -PathType Container)) {
+        Write-Output "ERROR: Feature directory not found: $FeatureDir"
+        exit 1
+    }
+    $fd = (Resolve-Path -LiteralPath $FeatureDir).Path
+    $paths = [PSCustomObject]@{
+        REPO_ROOT      = $paths.REPO_ROOT
+        CURRENT_BRANCH = $paths.CURRENT_BRANCH
+        HAS_GIT        = $paths.HAS_GIT
+        FEATURE_DIR    = $fd
+        FEATURE_SPEC   = Join-Path $fd 'spec.md'
+        IMPL_PLAN      = Join-Path $fd 'plan.md'
+        TASKS_DIR      = Join-Path $fd 'tasks'
+        INDEX          = Join-Path $fd 'index.md'
+        TRACEABILITY   = Join-Path $fd 'traceability.md'
+        RESEARCH       = Join-Path $fd 'research.md'
+        DATA_MODEL     = Join-Path $fd 'data-model.md'
+        QUICKSTART     = Join-Path $fd 'quickstart.md'
+        CONTRACTS_DIR  = Join-Path $fd 'contracts'
+    }
+    $script:IsChangesDir = ((Split-Path -Leaf $fd) -eq '_changes')
+} elseif (-not (Test-FeatureBranch -Branch $paths.CURRENT_BRANCH -HasGit:$paths.HAS_GIT)) {
     exit 1
 }
 
@@ -116,7 +144,7 @@ if (-not (Test-Path $paths.FEATURE_DIR -PathType Container)) {
     exit 1
 }
 
-if (-not (Test-Path $paths.IMPL_PLAN -PathType Leaf)) {
+if (-not $script:IsChangesDir -and -not (Test-Path $paths.IMPL_PLAN -PathType Leaf)) {
     Write-Output "ERROR: plan.md not found in $($paths.FEATURE_DIR)"
     Write-Output "Run /atomicspec.plan first to create the implementation plan."
     exit 1
@@ -181,6 +209,64 @@ function Get-RegistryState {
     return 'empty'
 }
 
+# Returns the first word of a `**Field**: value` line in plan.md, lowercased,
+# backticks stripped. Empty string when the field is absent.
+function Get-PlanFieldWord {
+    param([string]$File, [string]$Field)
+    if (-not (Test-Path $File -PathType Leaf)) { return '' }
+    $escaped = [regex]::Escape($Field)
+    $match = Select-String -Path $File -Pattern "^\*\*${escaped}\*\*:" -ErrorAction SilentlyContinue |
+             Select-Object -First 1
+    if (-not $match) { return '' }
+    $value = ($match.Line -replace '^\*\*[^*]+\*\*:\s*', '').Replace('`', '').Trim().ToLowerInvariant()
+    if ([string]::IsNullOrWhiteSpace($value)) { return '' }
+    return ($value -split '\s+')[0]
+}
+
+# v0.6+ (R11): per-feature screen-inventory gate. plan.md carries
+# `**UI Feature**: yes|no` and `**Flow Fidelity**: 1|2|3`. UI Feature = yes and
+# fidelity <= 2 -> screens.md required; fidelity 1 also requires user-flows.md
+# and ia-map.md. Absent fields = legacy feature -> skip. Returns failure count.
+function Test-ScreensGate {
+    param([PSCustomObject]$Paths)
+    if (-not (Test-Path $Paths.IMPL_PLAN -PathType Leaf)) { return 0 }
+    $ui = Get-PlanFieldWord -File $Paths.IMPL_PLAN -Field 'UI Feature'
+    $fid = Get-PlanFieldWord -File $Paths.IMPL_PLAN -Field 'Flow Fidelity'
+    if (-not $ui -or -not $fid -or $ui.StartsWith('[') -or $fid.StartsWith('[')) {
+        Write-Host "⚠ GATE SKIP: screen inventory (plan.md **UI Feature** / **Flow Fidelity** missing or still a [placeholder] — legacy feature)"
+        return 0
+    }
+    if (@('yes', 'true', 'y') -notcontains $ui) {
+        Write-Host "✓ GATE PASS: screen inventory not required (UI Feature: $ui)"
+        return 0
+    }
+    $digits = ($fid -replace '[^0-9]', '')
+    if (-not $digits) {
+        Write-Host "⚠ GATE SKIP: screen inventory (Flow Fidelity is not a number)"
+        return 0
+    }
+    $n = [int]$digits
+    if ($n -gt 2) {
+        Write-Host "✓ GATE PASS: screen inventory not required (Flow Fidelity: $n)"
+        return 0
+    }
+    $required = @('screens.md')
+    if ($n -le 1) { $required += @('user-flows.md', 'ia-map.md') }
+    $failures = 0
+    foreach ($f in $required) {
+        $p = Join-Path $Paths.FEATURE_DIR $f
+        if (Test-Path $p -PathType Leaf) {
+            Write-Host "✓ GATE PASS: $f present (UI Feature, Flow Fidelity $n)"
+        } else {
+            Write-Host "✗ GATE FAIL: $f missing — plan.md declares UI Feature: yes with Flow Fidelity $n"
+            Write-Host "  → Run /atomicspec.plan Phase 1 to write $p (Screen/State Inventory),"
+            Write-Host "    or set **Flow Fidelity** to 3 in plan.md if a screen inventory is not wanted"
+            $failures++
+        }
+    }
+    return $failures
+}
+
 function Test-Gates {
     param(
         [string]$Context,
@@ -226,7 +312,15 @@ function Test-Gates {
     Write-Host "🛑 GATE VALIDATION - $Context"
     Write-Host "════════════════════════════════════════════════════════════"
 
-    switch ($Context) {
+    $effContext = $Context
+    if ($script:IsChangesDir -and $Context -eq 'tasks') { $effContext = 'changes-tasks' }
+
+    switch ($effContext) {
+        'changes-tasks' {
+            # specs/_changes has no spec.md / plan.md by design (R10).
+            Write-Host "⚠ GATE SKIP: spec.md / plan.md checks (specs/_changes maintenance folder)"
+        }
+
         'tasks' {
             # Plan → Tasks gate criteria
 
@@ -313,6 +407,9 @@ function Test-Gates {
             return $true
         }
     }
+
+    # v0.6+ (R11): screens.md gate applies to both tasks and implement contexts.
+    $gateFailures += [int](Test-ScreensGate -Paths $Paths)
 
     Write-Host "════════════════════════════════════════════════════════════"
 

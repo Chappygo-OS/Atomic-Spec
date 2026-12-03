@@ -150,4 +150,8 @@ ATOMIC_SPEC_COMMANDS = [
     "constitution",
     "registry",
     "taskstoissues",
+    # v0.6+
+    "review",
+    "inventory",
+    "change",
 ]

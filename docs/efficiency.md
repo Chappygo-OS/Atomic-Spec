@@ -3,7 +3,9 @@
 Atomic Spec v0.4 introduces **advisory** model-tier routing: consumer projects
 can pin a coordinator model for coordination-heavy turns, an implementer model
 for actual code generation, and a HITL model for human-in-the-loop checkpoints.
-This is the config surface. Per-feature token measurement lands in v0.4.1.
+This is the config surface. Per-feature token measurement lands in a later release.
+
+> **Status note (v0.6, 2026-12):** v0.4.1 was never released — it was folded forward past v0.5 and v0.6. Everything below labeled "v0.4.1" (baseline record, hook-based capture, the advisor default flip) is **deferred to a later release**, not shipped.
 
 > **Advisor is OFF by default.** A fresh `atomicspec init` writes
 > `registry.efficiency.advisor_enabled: false`. Consumer projects on v0.3 see
@@ -36,7 +38,7 @@ efficiency:
     coordinator: claude-haiku-4-5
     implementer: claude-sonnet-4-6
     hitl:        claude-opus-4-7
-  advisor_enabled: false     # v0.4 default; v0.4.1 flips to true
+  advisor_enabled: false     # v0.4 default; a later release may flip it to true
   snapshot_recorded: null    # ISO-8601 of last `atomicspec cost snapshot`
 ```
 

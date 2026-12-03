@@ -279,18 +279,18 @@ must be placed in the appropriate `implementation-details/` file
 
 This prevents the common problem of specifications becoming unreadable code dumps. The LLM learns to maintain appropriate detail levels, extracting complexity to separate files while keeping the main document navigable.
 
-##### 6. **Test-First Thinking**
+##### 6. **Testability, With Opt-In Test-First**
 
-The implementation template enforces test-first development:
+Every atomic task carries a verification command, and since v0.5 the plan can derive a per-layer Test Strategy (with your consent) whose slice is embedded in each test-writing task. By default tests are verify-after: the task's command must pass once the code is written.
+
+Since v0.6, `registry.testing.approach: test_first` turns on real test-first ordering:
 
 ```text
-### File Creation Order
-1. Create `contracts/` with API specifications
-2. Create test files in order: contract → integration → e2e → unit
-3. Create source files to make tests pass
+T-021-test-save-rsvp.md     TDD Phase: red    → scripts/*/tdd-red-check proves the test FAILS before any code exists
+T-022-save-rsvp.md          TDD Phase: green  → the same test must now pass
 ```
 
-This ordering constraint ensures the LLM thinks about testability and contracts before implementation, leading to more robust and verifiable specifications.
+The RED step is enforced by a script, not just requested in a prompt: if the new test already passes, or fails for an unrelated reason (missing command, compile error), the red task is not closed. Earlier versions of this document claimed the templates "enforce test-first development"; that was not true before v0.6, and is now true only when you opt in.
 
 ##### 7. **Preventing Speculative Features**
 
@@ -309,7 +309,7 @@ These constraints work together to produce specifications that are:
 
 - **Complete**: Checklists ensure nothing is forgotten
 - **Unambiguous**: Forced clarification markers highlight uncertainties
-- **Testable**: Test-first thinking baked into the process
+- **Testable**: Every task has a verification command; test-first ordering is available as an opt-in (v0.6+)
 - **Maintainable**: Proper abstraction levels and information hierarchy
 - **Implementable**: Clear phases with concrete deliverables
 
