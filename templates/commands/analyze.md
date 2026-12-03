@@ -76,6 +76,23 @@ Load only the minimal necessary context from each artifact:
 - **Critical sections**: `architecture.*`, `code_patterns.*` - these affect code structure
 - Verify plan.md architecture decisions match registry
 
+**Design & consistency inputs (v0.6+)** — presence checks only; read headings/fields, not bodies:
+
+- plan.md Technical Context fields `**UI Feature**: yes|no` and `**Flow Fidelity**: 1|2|3`
+  (absent = legacy pre-v0.6 feature → pass G is skipped for screen checks, see below)
+- plan.md `## Reuse Decisions` table (rows: artifact, `Reuse | Extend | New`, existing id, justification)
+- spec.md `## Reuse & Overlap` (presence only)
+- Existence of `FEATURE_DIR/screens.md`, `FEATURE_DIR/user-flows.md`, `FEATURE_DIR/ia-map.md`,
+  `FEATURE_DIR/data-model.md`, `FEATURE_DIR/contracts/`
+- Design brief: `registry.ui_specs.visual_direction.brief_path`, default `specs/_defaults/design-brief.md` (existence only)
+- Inventory: `specs/_inventory/inventory.yaml` or any `specs/_inventory/features/*.yaml` (existence only)
+- Registry keys `code_patterns.dto_strategy`, `code_patterns.mapping_approach`,
+  `code_patterns.shared_types_location`, `code_patterns.validation_boundary`,
+  `frontend.state_architecture` (missing key = null)
+- Per task file: `**Task Target**`, `**Target Layer**` (Implementation Context), and whether the
+  Embedded Context contains a `Design Slice` heading and a `Reuse Context` heading or line
+  (presence only)
+
 ### 3. Build Semantic Models
 
 Create internal representations (do not include raw artifacts in output):
@@ -135,6 +152,29 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 - Task ordering contradictions (e.g., integration tasks before foundational setup tasks without dependency note)
 - Conflicting requirements (e.g., one requires Next.js while other specifies Vue)
 
+#### G. Design & Consistency (v0.6+)
+
+**Scope (R20)**: presence and justification ONLY. `/analyze` does not judge whether a reuse
+decision is right or whether two components really duplicate each other — that is
+`/atomicspec.review` (code-level) and `/atomicspec.cleanup` (functional duplicates).
+
+**Legacy guard**: a feature is v0.6-governed when plan.md carries `**UI Feature**` OR a
+`## Reuse Decisions` heading OR traceability.md has `## Reviews`. For older features, emit a single
+LOW note "pre-v0.6 feature — design & consistency checks skipped" and run none of G1–G6.
+
+| ID | Check | Condition | Severity |
+|----|-------|-----------|----------|
+| G1 | Reuse Decisions present | plan.md introduces new pages/routes/endpoints/components/DTOs (from plan structure, data-model.md, contracts/) but has no `## Reuse Decisions` section, or an introduced artifact has no row | HIGH |
+| G2 | No unjustified `New` | a Reuse Decisions row with decision `New` and an empty / placeholder justification (`-`, `TBD`, `N/A`, `[...]`) | HIGH |
+| G2b | Spec scan ran | spec.md has no `## Reuse & Overlap` section | MEDIUM |
+| G3 | Screen inventory | `**UI Feature**: yes` and `**Flow Fidelity**` ≤ 2 and `screens.md` missing; at fidelity 1 also `user-flows.md` and `ia-map.md` missing (one finding per missing file). Fidelity 3 → nothing required. Fields absent → not checked | CRITICAL (Gate Compliance, Directive 4 — check-prerequisites should have blocked /tasks) |
+| G4 | Design brief | `**UI Feature**: yes` and no design brief file at `brief_path` / default path | MEDIUM (warn — tasks fall back to "No design brief — follow ui_specs + visual-direction implementer rules") |
+| G5 | DTO / state decisions | `contracts/` or `data-model.md` exists and any of `code_patterns.dto_strategy`, `mapping_approach`, `shared_types_location`, `validation_boundary` is null; for UI features also `frontend.state_architecture` null | MEDIUM (warn — Directive 7 decision left open) |
+| G6a | Design Slice embedded | `**UI Feature**: yes` and a non-test task with `**Target Layer**` `frontend` or `mobile` (incl. UI `wiring` tasks) lacks a `Design Slice` heading in its Embedded Context | HIGH (Directive 8 — the implementer may not read the brief under Context Pinning) |
+| G6b | Reuse Context embedded | an inventory exists and a non-`setup` task has neither a `Reuse Context` heading nor a `Reuse Context:` line (a line such as "no matching inventory entries" or "grep-based (no inventory)" counts as present) | MEDIUM |
+
+Report G findings in the main findings table with Category `Design & Consistency` and IDs `G1…`.
+
 ### 5. Severity Assignment
 
 Use this heuristic to prioritize findings:
@@ -170,6 +210,18 @@ Output a Markdown report (no file writes) with the following structure:
 | backend.framework | fastapi | express | ⚠️ UNDOCUMENTED DEVIATION |
 
 **Unmapped Tasks:** (if any)
+
+**Design & Consistency (v0.6+):** (omit for pre-v0.6 features)
+
+| Check | Result |
+|-------|--------|
+| Reuse Decisions rows / `New` without justification | 7 rows / 0 |
+| spec.md `## Reuse & Overlap` | present |
+| UI Feature / Flow Fidelity | yes / 2 |
+| screens.md · user-flows.md · ia-map.md | ✅ · n/a · n/a |
+| Design brief | present |
+| DTO / state registry keys null | 0 |
+| UI tasks missing Design Slice / tasks missing Reuse Context | 0 / 0 |
 
 **Metrics:**
 

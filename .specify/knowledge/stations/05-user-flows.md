@@ -292,6 +292,24 @@ For each flow step, mark:
 
 - `Access_Surface_Map.md` (optional): list of screens/actions by role
 
+### v0.6+ — How these deliverables are produced and enforced
+
+The four deliverables above are now governed per project by registry `ui_specs.flow_fidelity`
+(maps to the §5.5.4 levels) and produced by `/atomicspec.plan` Phase 1 for UI features, as
+per-feature files in `specs/<feature>/`:
+
+| `flow_fidelity` | Required files | Notes |
+|-----------------|----------------|-------|
+| 1 | `screens.md` + `user-flows.md` + `ia-map.md` | All four deliverables; API Touchpoints are folded into `screens.md` (per-screen API touchpoints column) |
+| 2 (default) | `screens.md` | Screen/State Inventory: screen, purpose, route, states, API touchpoints, RBAC |
+| 3 | none — flows described in `spec.md` only | |
+
+`/atomicspec.plan` writes `**UI Feature**: yes|no` and `**Flow Fidelity**: 1|2|3` into plan.md
+Technical Context; `check-prerequisites` (tasks phase) reads those fields and fails with a clear
+message when a required file is missing. Plans without those fields (pre-v0.6 features) are not
+blocked. The legacy filenames above (`IA_Navigation_Map.md`, …) remain valid names for the same
+content in older projects.
+
 ---
 
 ## 5.9 Gate (Pass Criteria)
@@ -302,6 +320,11 @@ For each flow step, mark:
 - [ ] RBAC, tenancy, limits, billing states are covered where applicable
 - [ ] Screen inventory exists for MVP screens
 - [ ] API touchpoints list exists
+
+> **v0.6+**: "Screen inventory exists" and "API touchpoints list exists" are checked mechanically —
+> `screens.md` (with its API touchpoints column) at fidelity ≤2, plus `user-flows.md` and
+> `ia-map.md` at fidelity 1 — by `check-prerequisites` via plan.md `**UI Feature**` /
+> `**Flow Fidelity**`. The remaining criteria stay judgment checks during `/atomicspec.plan`.
 
 ---
 

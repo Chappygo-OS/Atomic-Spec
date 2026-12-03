@@ -25,6 +25,7 @@ This folder contains specialized subagent prompts for domain-specific tasks. Sub
 │   └── 14-documentation/ # Documentation (7)
 ├── backend/            # Backend development
 ├── frontend/           # Frontend/web development
+├── design/             # Visual direction + visual review (v0.6+)
 ├── data/               # Data & database specialists
 ├── devops/             # DevOps & infrastructure
 ├── ai/                 # AI/ML specialists
@@ -92,6 +93,15 @@ Complete mobile app development lifecycle coverage:
 |-------|------|----------|----------|
 | Frontend Developer | `frontend/frontend-developer.md` | web | React, CSS, Tailwind |
 | UI/UX Designer | `frontend/ui-ux-designer.md` | universal | Interface design |
+
+### Design (2 subagents — v0.6+)
+
+Consulted by `/atomicspec.plan` Phase 0.8 Step 3.5 (Visual Direction) and `/atomicspec.implement` Phase 8.2 (Visual Review). Their rules reach implementers through each UI task's "Design Slice (v0.6+)" (Directive 8).
+
+| Agent | File | Platform | Use When |
+|-------|------|----------|----------|
+| Visual Direction | `design/visual-direction.md` | `[web, mobile, desktop]` | Design brief + DTCG tokens interview, competitor UI research, implementer UI rules |
+| Visual Reviewer | `design/visual-reviewer.md` | `[web, mobile, desktop]` | Separate-context screenshot review: axe, token lint, rubric critique vs the brief |
 
 ### Data & Database
 

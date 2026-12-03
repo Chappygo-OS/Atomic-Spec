@@ -3,7 +3,7 @@ title: Upgrade Guide
 description: Refresh the Atomic Spec CLI and pull the latest framework files into existing projects without losing customizations.
 category: Getting Started
 order: 30
-lastUpdated: 2026-08-21
+lastUpdated: 2026-12-03
 keywords:
   - upgrade
   - migration
@@ -40,7 +40,25 @@ keywords:
 
 ---
 
-## What Changed in v0.5.0? _(unreleased — ships after v0.4.1)_
+## What Changed in v0.6.0? _(design & consistency)_
+
+- **UI Surface per feature**: `/atomicspec.specify` reads the description (or PRD) and records `**UI Surface**: yes|no` in the spec header. Only `yes` features get the UI steps below; a backend-only feature inside a web or mobile project skips them. Older specs without the field are inferred by `/plan` the same way.
+- **Visual direction** in `/atomicspec.plan` Phase 0.8 → `specs/_defaults/design-brief.md` + `design-tokens.json`, embedded in every UI task as a Design Slice.
+- **Visual + Conformance Review** after implementation (implement Phases 8.2 / 8.3, or the new `/atomicspec.review` in a fresh session). Findings become fix tasks (T-100–T-199), recorded accepted deviations, registry updates, or dismissals. `scripts/*/check-review` blocks completion while a CRITICAL finding is open.
+- **Project inventory** (`/atomicspec.inventory`) and reuse checks in specify, plan, tasks, review and cleanup. UI features get `screens.md`.
+- **Orientation block v3** in agent files: triage for work outside the commands, plus the new `/atomicspec.change` command for bug fixes and small changes.
+- **Registry schema v7**: `review.*`, `ui_specs.visual_direction.*`, `ui_specs.visual_review.*`, `ui_specs.flow_fidelity`, DTO / state-architecture keys, `testing.approach` (opt-in test-first).
+
+**Upgrade notes**
+
+1. Run `atomicspec init . --here --ai <agent>` (or the init script) to pull the new commands and scripts. Agent files are upgraded to orientation v3 automatically on the next command run.
+2. Features created before v0.6 are never blocked by the new gates (no `## Reviews` in their traceability.md, no `**UI Feature**` in their plan.md).
+3. **One behavior change:** `check-traceability` now fails on orphan files by default. Pass `--warn-only` / `-WarnOnly` while cleaning up older orphans.
+4. On an existing codebase, run `/atomicspec.inventory` once so the reuse checks have something to check against.
+
+Full guide: [Design & Consistency](/Atomic-Spec/docs/design-and-consistency).
+
+## What Changed in v0.5.0? _(released 2026-09-15; v0.4.1 was folded forward)_
 
 v0.5 closes the "testing is always Later" gap in AI-driven development. Every `/atomicspec.clarify` session for a web / mobile / desktop feature now asks one yes/no question — *"Do you want automated tests for this feature?"* — with app-specific rationale explaining why tests would save time. If yes, a new `/plan` sub-phase (Phase 0.85) derives per-layer Test Strategy autonomously from the pinned tech stack, presents a 7-column table for row-by-row HITL approval, and hands the resulting per-task slice to `/tasks` for Directive 8 embedding. **Zero derivation tokens spent without recorded consent.** Consumers who answer No are never re-asked. **Fully backwards compatible.** Feature closes G-002 in `docs/internal/known-gaps.md`.
 

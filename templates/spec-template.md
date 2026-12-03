@@ -4,6 +4,7 @@
 **Created**: [DATE]
 **Status**: Draft
 **Platform**: [Web | iOS | Android | React Native | Flutter | Backend-only | both]
+**UI Surface**: [yes | no] — [one-line evidence from the description, e.g. "US1 adds a settings page" / "webhook + nightly job only"]
 **Input**: User description: "$ARGUMENTS"
 
 ## Lifecycle Markers
@@ -190,6 +191,18 @@ _Example of marking unclear requirements:_
 
 - **[Entity 1]**: [What it represents, key attributes without implementation]
 - **[Entity 2]**: [What it represents, relationships to other entities]
+
+## Reuse & Overlap _(v0.6+, written by /atomicspec.specify step 1.5)_
+
+<!--
+  Filled by the purpose-level reuse scan. Lists existing pages/routes/components/services
+  whose job overlaps this feature, and the decision for each. Leave as "No overlap found"
+  when the scan finds nothing.
+-->
+
+| Existing (id / path) | What it already does | Overlapping job | Decision | Justification |
+|----------------------|----------------------|-----------------|----------|---------------|
+| [inventory id or path] | [its purpose] | [the part of this feature that overlaps] | Extend \| Reuse \| New \| Replace | [why] |
 
 ## Success Criteria _(mandatory)_
 

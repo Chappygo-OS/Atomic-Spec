@@ -41,7 +41,7 @@ Phase 6: Write + provenance    (batched registry write, accept-rate audit)
 
 ## Registry Protocol (Constitution Directive 7)
 
-Follow `_registry-protocol.md`:
+Follow `templates/commands/_registry-protocol.md`:
 
 - **On entry**: Read `specs/_defaults/registry.yaml`. Load existing values so we don't re-ask fields that are already non-null.
 - **During**: Track every accepted answer in working memory. Mark each as `human` (active choice) or `accepted_recommendation` (default taken) for provenance tagging.

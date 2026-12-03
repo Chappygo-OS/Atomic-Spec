@@ -14,6 +14,10 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 This command identifies orphaned/unused code across the codebase and helps safely remove it. It adapts to the project's tech stack and gives the user full control over detection methods and cleanup actions.
 
+v0.6+: it also reports **functional duplicates** (two live implementations of the same job — §3.4)
+and sweeps **ad-hoc work** logged in `specs/_defaults/adhoc-log.md` for drift (§3.5). Both are
+report-only with HITL decisions; they never feed the deletion list.
+
 ## ⚠️ CRITICAL PRINCIPLES
 
 1. **Report first, delete later** - NEVER auto-delete. Always show findings, get user approval.
@@ -499,6 +503,80 @@ When feature history is used, include provenance in the report:
 | 2 | `stores/legacyStore.ts` | 85% | 0 usages, stale since 001 | Created in 001, never touched |
 ```
 
+### 3.4 Functional Duplicates (v0.6+)
+
+Orphan detection (3.1–3.3) finds code nobody uses. This pass finds code that **does the same job
+twice** — both copies are used, so orphan tools never flag them. It always runs (no tool choice
+needed) and is **report-only**: it never deletes, merges, or edits code, and never edits the
+inventory. Consolidation goes through `/atomicspec.change` or `/atomicspec.specify`.
+
+**Inputs**: `specs/_inventory/inventory.yaml` + every `specs/_inventory/features/*.yaml` fragment
+(if present). If no inventory exists, use the name/route-similarity fallback below and say so in the
+report ("no inventory — similarity heuristics only; run /atomicspec.inventory for purpose-level
+detection").
+
+**A. Same / similar purpose (inventory present)**
+
+1. Group `status: active` entries of the same `kind` (also compare `page` ↔ `route` and
+   `service` ↔ `endpoint` pairs) whose `purpose` sentences describe the same job — same actor,
+   same verb, same object (e.g. "Lets an admin invite a teammate by email" vs "Sends a workspace
+   invitation to an email address"). Wording differences don't matter; the job does.
+2. Flag `deprecated` entries whose `path` is still imported (deprecation never finished).
+
+**B. Near-duplicate code (with or without inventory)**
+
+1. **Components**: same-kind components whose names share a stem after stripping
+   `Old|New|V2|Legacy|Copy|Custom|Base|My` prefixes/suffixes (`Button` / `CustomButton` /
+   `ButtonV2`), or whose props signatures and rendered structure largely overlap.
+2. **Routes / pages**: route paths that differ only by pluralization, casing, version segment, or
+   synonyms (`/settings/team` vs `/team/settings`, `/invite` vs `/invitations`).
+3. **Endpoints**: same HTTP method on paths that normalize to the same resource; two services
+   exposing the same operation on the same entity.
+4. **DTOs / types**: types with ≥80% identical field names for the same entity in different
+   locations (check against registry `code_patterns.shared_types_location` — a duplicate outside
+   that location is the likely stray).
+5. Confirm a candidate by reading both files briefly; drop it if the jobs genuinely differ.
+
+**Output** — one row per duplicate **group** in the report section `## Functional Duplicates`:
+
+| # | Group | Members (id / path) | Shared job | Evidence | Suggested direction |
+|---|-------|---------------------|------------|----------|---------------------|
+| D1 | invite-teammate | component-invite-modal (src/components/invite-modal.tsx); page-team-invites (src/app/settings/team/invites/page.tsx) | Invite a teammate by email | inventory purpose match + both call POST /invites | Consolidate on page-team-invites; deprecate the modal |
+
+### 3.5 Ad-hoc Drift Sweep (v0.6+)
+
+Work done outside the commands (Tier 1 "Fast" edits) is logged one line per change in
+`specs/_defaults/adhoc-log.md` (`date | provider | files | why`). This pass checks that those edits
+didn't drift from the project's standards. Skip with one line if the file doesn't exist.
+
+1. **Window** — entries dated on/after the start of the most recent feature: the highest-numbered
+   `specs/NNN-*/` folder; its start = the `Authored` start of its `spec.md` via
+   `stamp-lifecycle status <spec.md> --json` (fallback: date of the first git commit
+   touching that folder). With no feature folders, sweep the whole log.
+2. **Per entry**, check:
+   - **Files still exist** (missing → note; may be fine if later removed by a feature).
+   - **Tier 1 limits held**: ≤3 files; no new page / route / endpoint / component / dependency
+     (diff the entry's files against the inventory and `git log -p` for that date when available;
+     new dependency = manifest change). A breach → "should have been `/atomicspec.change` or
+     `/atomicspec.specify`".
+   - **Registry conformance**: file naming (`conventions.files`), layer placement
+     (`architecture.layers`), data access / error handling style (`code_patterns.*`) visible in the
+     changed files.
+   - **Design brief conformance** (UI files only, when `specs/_defaults/design-brief.md` exists):
+     the token-lint pattern set — raw hex `#[0-9a-fA-F]{3,8}\b` in component files, `\b\d+px\b` in
+     style props, Tailwind arbitrary values `-\[[^\]]+\]` — excluding token source files.
+   - **Inventory drift**: a new file of an inventory `kind` not listed anywhere → suggest
+     `/atomicspec.inventory --refresh`.
+3. **Output** — report section `## Ad-hoc Drift`:
+
+| # | Log date | Provider | Files | Check | Finding | Suggested action |
+|---|----------|----------|-------|-------|---------|------------------|
+| A1 | 2026-11-28 | copilot | src/components/promo-banner.tsx | Tier 1 limits | New component (not in inventory) | `/atomicspec.inventory --refresh`; review against brief |
+| A2 | 2026-11-30 | claude | src/app/billing/page.tsx | Brief conformance | 3 raw hex colors | `/atomicspec.change` to swap for tokens |
+
+Both 3.4 and 3.5 findings are **never** SAFE/REVIEW/KEEP deletion candidates; they feed the
+HITL step 5.3 only.
+
 ---
 
 ## Phase 4: Report Generation
@@ -600,6 +678,24 @@ Create `specs/[branch]/cleanup-report.md`:
 
 ---
 
+## Functional Duplicates (v0.6+)
+
+**Source**: inventory (coverage: full) | inventory (coverage: partial) + similarity | similarity only (no inventory)
+
+| # | Group | Members (id / path) | Shared job | Evidence | Suggested direction | Decision |
+|---|-------|---------------------|------------|----------|---------------------|----------|
+| D1 | ... | ... | ... | ... | ... | _pending_ |
+
+## Ad-hoc Drift (v0.6+)
+
+**Window**: entries since [date] (start of [NNN-feature]) — [N] entries swept
+
+| # | Log date | Provider | Files | Check | Finding | Suggested action | Decision |
+|---|----------|----------|-------|-------|---------|------------------|----------|
+| A1 | ... | ... | ... | ... | ... | ... | _pending_ |
+
+---
+
 ## Actions Log
 
 _This section will be updated after cleanup execution._
@@ -630,6 +726,9 @@ Summary:
 ├──────────┼──────┼────────┼──────┼───────┤
 │ TOTAL    │ 9    │ 5      │ 1    │ 15    │
 └──────────┴──────┴────────┴──────┴───────┘
+
+Functional duplicate groups: 2   (report only — v0.6+)
+Ad-hoc drift findings:       3   (report only — v0.6+)
 
 Ready for review.
 ══════════════════════════════════════════════════════════════
@@ -671,7 +770,28 @@ Options:
     Description: "Show me where it might be used"
 ```
 
-### 5.3 Compile Final Deletion List
+### 5.3 Review Functional Duplicates & Ad-hoc Drift (v0.6+)
+
+Report-only findings. Nothing here is deleted or edited by `/atomicspec.cleanup`. Batch up to 4
+groups/findings per AskUserQuestion call:
+
+```
+Question: "D1 — invite-modal and team-invites page both invite a teammate by email. What now?"
+Header: "Duplicate D1"
+Options:
+  - Label: "Plan consolidation"
+    Description: "Record it; next step /atomicspec.change (small) or /atomicspec.specify (cross-feature)"
+  - Label: "Keep both — intentional"
+    Description: "Record the reason in the report so later scans can see it"
+  - Label: "Not a duplicate"
+    Description: "Dismiss; record why"
+```
+
+For Ad-hoc Drift findings, use the same shape with options "Fix via /atomicspec.change",
+"Accept as-is (record reason)", "Dismiss". Write each decision (and reason) into the `Decision`
+column of the report. These items are excluded from the deletion list below.
+
+### 5.4 Compile Final Deletion List
 
 After all reviews:
 

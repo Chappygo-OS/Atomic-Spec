@@ -208,6 +208,35 @@ _Station 03 requires at least one pain in each category:_
 
 [1-2 sentences on where we could beat this competitor]
 
+## UI Benchmark (optional — v0.6+)
+
+<!--
+  Include only when the user opted into UI benchmarking in /atomicspec.AnalyzeCompetitors.
+  Delete this section otherwise. Feeds summary.md "UI Patterns Summary", which
+  /atomicspec.plan Phase 0.8 Step 3.5 (Visual Direction) route (b) consumes.
+  Legal guard: describe PATTERNS and STRUCTURE only. Never copy logos, icon sets,
+  illustrations, copy, an exact palette + type pairing, or pixel-close layouts.
+  Public sources only (Mobbin / Refero MCP, public pages, app-store screenshots,
+  public demos); respect Terms of Service, no scraping behind logins.
+-->
+
+| Field | Observation |
+|-------|-------------|
+| Layout pattern | [shell: top bar / left rail / split view; content width] |
+| Navigation model | [tabs / rail / command palette / breadcrumbs] |
+| Density | [compact / comfortable; row & control heights] |
+| Type / color character | [serif/sans/mono, contrast, dominant vs accent — described, not copied] |
+| Onboarding | [first-run flow, checklist, sample data] |
+| Empty / loading / error states | [how each is handled; skeleton vs spinner] |
+| Primary CTA placement | [where the main action lives on key screens] |
+| Forms | [inline validation, layout, error copy style] |
+| Responsive behavior | [what collapses at 375 / 768] |
+| Accessibility notes | [focus visibility, contrast, keyboard support observed] |
+
+- **Borrow (pattern)**: [structural idea worth adopting]
+- **Avoid (brand-specific)**: [their identity elements, or patterns that hurt users]
+- **Screenshots**: [`competitive-analysis/ui-screenshots/[name]-[screen].png`]
+
 ## Notes
 
 [Additional observations, screenshots referenced, demo notes, etc.]

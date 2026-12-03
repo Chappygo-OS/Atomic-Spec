@@ -16,7 +16,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Registry Protocol (Constitution Directive 7)
 
-Follow `_registry-protocol.md`:
+Follow `templates/commands/_registry-protocol.md`:
 
 - **On entry**: Read `specs/_defaults/registry.yaml`. Focus on `integrations.issue_tracker` (labels, project/board mapping, assignee conventions) and `conventions.labels` so created issues inherit project-wide taxonomy.
 - **During**: When you are about to create an issue with a new label, project, or milestone that isn't in the registry, apply Scenario A/B/C from the protocol (re-use, add-to-registry via HITL, or deviate with documentation).

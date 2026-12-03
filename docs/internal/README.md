@@ -10,6 +10,8 @@ User-facing docs live in `site/src/content/docs/` and are rendered by Astro on e
 - **`mobile-extension-audit.md`** — 31-issue gap analysis between the v0.1.0 framework and shipping mobile coverage (2026-03).
 - **`mobile-extension-plan.md`** — feature-planning predecessor to the audit; superseded by the shipped implementation but useful for design-decision context.
 - **`mobile-subagents-report.md`** — inventory of the mobile-specific subagents organized by lifecycle phase (v0.1.0 shipped with 146; current tree has 157).
+- **`v0.6-design-consistency-plan.md`** — the v0.6 design & consistency plan: workstreams W0–W6, competitor survey, and revisions R1–R22 (2026-12).
+- **`known-gaps.md`** — living list of known gaps (open and closed) with dated updates; keep it current when behaviour changes.
 
 ## When to add a doc here
 

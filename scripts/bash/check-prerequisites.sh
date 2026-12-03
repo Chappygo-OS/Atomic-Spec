@@ -33,6 +33,7 @@ INCLUDE_TASKS=false
 PATHS_ONLY=false
 CHECK_GATES=false
 GATE_CONTEXT=""
+FEATURE_DIR_ARG=""
 
 i=1
 while [ $i -le $# ]; do
@@ -57,6 +58,10 @@ while [ $i -le $# ]; do
             i=$((i + 1))
             GATE_CONTEXT="${!i}"
             ;;
+        --feature-dir)
+            i=$((i + 1))
+            FEATURE_DIR_ARG="${!i:-}"
+            ;;
         --help|-h)
             cat << 'EOF'
 Usage: check-prerequisites.sh [OPTIONS]
@@ -70,6 +75,8 @@ OPTIONS:
   --paths-only        Only output path variables (no prerequisite validation)
   --check-gates       Validate Knowledge Station gate criteria (blocks on failure)
   --gate-context CTX  Gate context: 'tasks' or 'implement' (which gates to check)
+  --feature-dir DIR   Use DIR as the feature folder instead of the branch-derived
+                      one (v0.6+; e.g. specs/_changes — no spec.md/plan.md needed)
   --help, -h          Show this help message
 
 EXAMPLES:
@@ -109,7 +116,28 @@ fi
 
 # Get feature paths and validate branch
 load_feature_paths
-check_feature_branch "$CURRENT_BRANCH" "$HAS_GIT" || exit 1
+IS_CHANGES_DIR=false
+if [[ -n "$FEATURE_DIR_ARG" ]]; then
+    # v0.6+: explicit feature folder (e.g. the standing maintenance folder
+    # specs/_changes/ used by /atomicspec.change off a feature branch).
+    if [[ ! -d "$FEATURE_DIR_ARG" ]]; then
+        echo "ERROR: Feature directory not found: $FEATURE_DIR_ARG" >&2
+        exit 1
+    fi
+    FEATURE_DIR="$(CDPATH="" cd "$FEATURE_DIR_ARG" && pwd)"
+    FEATURE_SPEC="$FEATURE_DIR/spec.md"
+    IMPL_PLAN="$FEATURE_DIR/plan.md"
+    TASKS_DIR="$FEATURE_DIR/tasks"
+    INDEX="$FEATURE_DIR/index.md"
+    TRACEABILITY="$FEATURE_DIR/traceability.md"
+    RESEARCH="$FEATURE_DIR/research.md"
+    DATA_MODEL="$FEATURE_DIR/data-model.md"
+    QUICKSTART="$FEATURE_DIR/quickstart.md"
+    CONTRACTS_DIR="$FEATURE_DIR/contracts"
+    [[ "$(basename "$FEATURE_DIR")" == "_changes" ]] && IS_CHANGES_DIR=true
+else
+    check_feature_branch "$CURRENT_BRANCH" "$HAS_GIT" || exit 1
+fi
 
 # If paths-only mode, output paths and exit (support JSON + paths-only combined)
 if $PATHS_ONLY; then
@@ -135,7 +163,7 @@ if [[ ! -d "$FEATURE_DIR" ]]; then
     exit 1
 fi
 
-if [[ ! -f "$IMPL_PLAN" ]]; then
+if [[ ! -f "$IMPL_PLAN" ]] && ! $IS_CHANGES_DIR; then
     echo "ERROR: plan.md not found in $FEATURE_DIR" >&2
     echo "Run /atomicspec.plan first to create the implementation plan." >&2
     exit 1
@@ -230,6 +258,65 @@ check_registry_state() {
     fi
 }
 
+# Echoes the first word of a `**Field**: value` line in plan.md, lowercased,
+# with backticks / brackets stripped. Empty when the field is absent.
+get_plan_field_word() {
+    local file="$1"
+    local field="$2"
+    local line
+    line=$(grep -E "^\*\*${field}\*\*:" "$file" 2>/dev/null | head -n 1)
+    [[ -z "$line" ]] && return 0
+    local value="${line#*:}"
+    value=$(printf '%s' "$value" | tr -d '`' | tr '[:upper:]' '[:lower:]')
+    # first whitespace-separated word (read avoids globbing)
+    local first=""
+    read -r first _ <<< "$value" || true
+    printf '%s' "$first"
+}
+
+# v0.6+ (R11): per-feature screen-inventory gate. plan.md carries
+# `**UI Feature**: yes|no` and `**Flow Fidelity**: 1|2|3` in Technical Context.
+# UI Feature = yes AND fidelity <= 2 → screens.md required; fidelity 1 also
+# requires user-flows.md and ia-map.md. Absent fields = legacy feature → skip.
+# Increments the caller's `gate_failures` (bash dynamic scoping).
+check_screens_gate() {
+    [[ -f "$IMPL_PLAN" ]] || return 0
+    local ui fid
+    ui=$(get_plan_field_word "$IMPL_PLAN" "UI Feature")
+    fid=$(get_plan_field_word "$IMPL_PLAN" "Flow Fidelity")
+    if [[ -z "$ui" || -z "$fid" || "${ui:0:1}" == "[" || "${fid:0:1}" == "[" ]]; then
+        echo "⚠ GATE SKIP: screen inventory (plan.md **UI Feature** / **Flow Fidelity** missing or still a [placeholder] — legacy feature)" >&2
+        return 0
+    fi
+    case "$ui" in yes|true|y) ;; *)
+        echo "✓ GATE PASS: screen inventory not required (UI Feature: $ui)" >&2
+        return 0 ;;
+    esac
+    fid="${fid//[!0-9]/}"
+    if [[ -z "$fid" ]]; then
+        echo "⚠ GATE SKIP: screen inventory (Flow Fidelity is not a number)" >&2
+        return 0
+    fi
+    if [[ "$fid" -gt 2 ]]; then
+        echo "✓ GATE PASS: screen inventory not required (Flow Fidelity: $fid)" >&2
+        return 0
+    fi
+    local required=("screens.md")
+    [[ "$fid" -le 1 ]] && required+=("user-flows.md" "ia-map.md")
+    local f
+    for f in "${required[@]}"; do
+        if [[ -f "$FEATURE_DIR/$f" ]]; then
+            echo "✓ GATE PASS: $f present (UI Feature, Flow Fidelity $fid)" >&2
+        else
+            echo "✗ GATE FAIL: $f missing — plan.md declares UI Feature: yes with Flow Fidelity $fid" >&2
+            echo "  → Run /atomicspec.plan Phase 1 to write $FEATURE_DIR/$f (Screen/State Inventory)," >&2
+            echo "    or set **Flow Fidelity** to 3 in plan.md if a screen inventory is not wanted" >&2
+            gate_failures=$((gate_failures + 1))
+        fi
+    done
+    return 0
+}
+
 validate_gates() {
     local context="$1"
     local gate_failures=0
@@ -275,7 +362,15 @@ validate_gates() {
     echo "🛑 GATE VALIDATION - $context" >&2
     echo "════════════════════════════════════════════════════════════" >&2
 
-    case "$context" in
+    local eff_context="$context"
+    if $IS_CHANGES_DIR && [[ "$context" == "tasks" ]]; then eff_context="changes-tasks"; fi
+
+    case "$eff_context" in
+        changes-tasks)
+            # specs/_changes has no spec.md / plan.md by design (R10).
+            echo "⚠ GATE SKIP: spec.md / plan.md checks (specs/_changes maintenance folder)" >&2
+            ;;
+
         tasks)
             # Plan → Tasks gate criteria
             # These are the gates that should be satisfied before generating tasks
@@ -359,6 +454,9 @@ validate_gates() {
             return 0
             ;;
     esac
+
+    # v0.6+ (R11): screens.md gate applies to both tasks and implement contexts.
+    check_screens_gate
 
     echo "════════════════════════════════════════════════════════════" >&2
 

@@ -9,7 +9,7 @@
 # Updates require HITL (Human-In-The-Loop) approval via AskUserQuestion
 # ============================================================================
 
-version: 6
+version: 7  # v0.6: review, visual direction, inventory, DTO, test-first keys
 created: null  # Set when first decision is added
 last_updated: null
 last_updated_by: null
@@ -222,6 +222,23 @@ code_patterns:
   # strict_null = TypeScript strict null checks, no nulls in domain
   null_handling: null
 
+  # --- Data contracts (v0.6+) -------------------------------------------
+  # DTO strategy: separate_dtos | shared_contract_types | generated_from_schema | entities_exposed
+  # separate_dtos         = request/response DTOs distinct from domain entities
+  # shared_contract_types = one shared types package used by client + server
+  # generated_from_schema = types generated from OpenAPI/GraphQL/Proto contracts
+  # entities_exposed      = no DTO layer; domain/ORM objects cross the API boundary
+  #                         (the conformance review flags this for public APIs)
+  dto_strategy: null
+  # Mapping between entities and DTOs: manual_mappers | mapping_library | codegen | none
+  mapping_approach: null
+  # Where shared contract types live (path), e.g. "packages/contracts", "src/shared/types"
+  shared_types_location: null
+  # Where input is validated: edge_only | edge_and_domain
+  # edge_only       = validate at the API/form boundary only
+  # edge_and_domain = also enforce invariants inside domain objects
+  validation_boundary: null
+
 # ============================================================================
 # API CONFIGURATION (How APIs are designed)
 # ============================================================================
@@ -321,6 +338,12 @@ frontend:
 
   # State management: zustand | redux | context | tanstack-query | pinia | none
   state_management: null
+  # State architecture (v0.6+): server_cache_plus_local_ui | global_store | mixed
+  # server_cache_plus_local_ui = server data lives in the data-fetching cache;
+  #                              UI state stays local unless genuinely shared
+  # global_store               = one global store holds server + client state
+  # mixed                      = documented per-domain split (record it in the plan)
+  state_architecture: null
 
   # Data fetching: tanstack-query | swr | rtk-query | apollo | fetch
   data_fetching: null
@@ -561,6 +584,14 @@ testing:
   # Mocking approach: vitest_mock | jest_mock | msw | manual
   mocking: null
 
+  # Test ordering (v0.6+): test_first | test_after | null
+  #   test_first = /tasks pairs a failing-test task (TDD Phase: red) before each
+  #                feature task; /implement proves RED with scripts/*/tdd-red-check
+  #                before the feature task may turn it green
+  #   test_after = tests are written alongside/after the code (pre-v0.6 behavior)
+  # Asked once in /plan Phase 0.85 when enabled: true.
+  approach: null
+
 # ============================================================================
 # INFRASTRUCTURE CONFIGURATION
 # ============================================================================
@@ -666,7 +697,8 @@ ui_specs:
   # Flutter: native | rive | lottie | none
   animations: null
 
-  # Design token source: figma | css-variables | tokens-json | style-dictionary | none
+  # Design token source: figma | css-variables | tokens-json | style-dictionary | generated | none
+  # generated = tokens produced by Atomic Spec from the Visual Direction brief (v0.6+)
   design_tokens: null
 
   # Design token file path (if applicable)
@@ -684,6 +716,46 @@ ui_specs:
   # Web: sonner | react-hot-toast | notistack | custom
   # Mobile: native | custom
   notifications: null
+
+  # Flow fidelity (v0.6+, Station 05): 1 | 2 | 3   (null = legacy, not enforced)
+  #   1 = screens.md + user-flows.md + ia-map.md required for UI features
+  #   2 = screens.md (Screen/State Inventory with each screen's purpose) required
+  #   3 = flows described in spec.md only
+  flow_fidelity: null
+
+  # Visual direction (v0.6+) — written by /plan Phase 0.8 Step 3.5.
+  visual_direction:
+    # Path of the project design brief (DESIGN.md-compatible)
+    brief_path: null          # e.g. specs/_defaults/design-brief.md
+    # Path of the W3C DTCG token file generated from the brief
+    tokens_path: null         # e.g. specs/_defaults/design-tokens.json
+    # How the direction was set:
+    # design_system_import | user_samples | competitor_research | theme_description | mixed
+    source: null
+    # 3-5 impression adjectives, e.g. [calm, technical, premium]
+    impression: []
+    # 1-2 "must NOT feel like", e.g. [playful, generic SaaS]
+    anti_impression: []
+
+  # Post-build visual review (v0.6+) — /implement Phase 8.2, UI features only.
+  visual_review:
+    # true | false | null. null = on only when browser automation (Playwright MCP
+    # or `npx playwright`) is detected; otherwise a manual checklist is produced.
+    enabled: null
+    # Where the running app is reachable, and how to start it (routes come from
+    # specs/<feature>/screens.md)
+    base_url: null            # e.g. http://localhost:3000
+    start_command: null       # e.g. npm run dev
+    viewports: [375, 768, 1280]
+    themes: [light]           # add dark when dark_mode: true
+    # Fix-and-rescreenshot rounds before handing to the human
+    max_iterations: 2
+    # Fail on raw hex / px / Tailwind arbitrary values in changed UI files
+    token_lint: true
+    # Accessibility gate: wcag2aa | wcag2a | off
+    a11y_gate: wcag2aa
+    # Commit screenshots under specs/<feature>/reviews/screenshots/? (default: gitignored)
+    commit_screenshots: false
 
 # ============================================================================
 # SECURITY CONFIGURATION
@@ -893,13 +965,40 @@ efficiency:
     hitl: claude-opus-4-7
 
   # Master switch. v0.4 ships false (behavior-preserving; no consumer project
-  # sees any change until they flip this). v0.4.1 flips the default to true
-  # once the evidence bar in the v0.4 → v0.4.1 promotion gate is met.
+  # sees any change until they flip this). A later release flips the default
+  # to true once the evidence bar in docs/efficiency.md is met (originally
+  # planned for v0.4.1, which was folded forward).
   advisor_enabled: false
 
   # ISO-8601 UTC of the last `atomicspec cost snapshot` run for this project.
   # `atomicspec efficiency report --advisory` uses it to warn on stale data.
   snapshot_recorded: null
+
+# ============================================================================
+# REVIEW (v0.6+)
+# ============================================================================
+# Framework settings for conformance review (Directive 3 review carve-out,
+# Directive 7). Like `lifecycle:`, these are framework defaults — overriding
+# them does not need HITL, but log the change in changelog.md.
+# ============================================================================
+review:
+  # Per-task review in /implement §4.4.1: light | independent | off
+  #   light       = self-check against Embedded Context + mechanical boundary
+  #                 check (files changed outside the task's file list are
+  #                 recorded under traceability.md ## Review Flags)
+  #   independent = fresh-context reviewer subagent per task (~2x tokens;
+  #                 recommended for verify-depth: deep tasks)
+  #   off         = verification command only (pre-v0.6 behavior)
+  # Missing key = light.
+  per_task: light
+  # Feature-level review (implement Phase 8.2 Visual + 8.3 Conformance, or
+  # /atomicspec.review in a fresh session). Always runs in a SEPARATE context.
+  #   required = scripts/*/check-review must pass before the feature is complete
+  #   advisory = review runs, open CRITICAL findings warn but do not block
+  #   off      = skipped (pre-v0.6 behavior)
+  # Missing key = required. Features created before v0.6 (no "## Reviews"
+  # section in traceability.md) are never blocked.
+  feature_review: required
 
 # ============================================================================
 # FEATURE TRACKING

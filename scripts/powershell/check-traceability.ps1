@@ -8,30 +8,42 @@
     appears in <FEATURE_DIR>/traceability.md. Files that don't (the "Docker
     without asking" class) are reported as orphans.
 
-    Per the v0.2 proposal, this gate is WARN-ONLY by default on v0.2.0. Pass
-    -Enforce to make orphans a hard failure (non-zero exit). Promote to
-    default-enforce in v0.2.1.
+    v0.6+: this gate ENFORCES by default (orphans exit 1, also with -Json).
+    It shipped warn-only in v0.2.0 with a promise to flip in v0.2.1, which
+    never shipped. Pass -WarnOnly for the legacy behavior.
+
+    v0.6+ (R9): paths listed in specs/_defaults/adhoc-log.md or in the
+    "## Files" section of any specs/**/changes/CH-*.md also count as mapped.
+
+.PARAMETER WarnOnly
+    Report orphans without failing (legacy pre-v0.6 behavior).
 
 .PARAMETER Enforce
-    If set, exits with code 1 when orphans are found. Default: warn-only.
+    Accepted for backwards compatibility; enforcement is the default.
+
+.PARAMETER FeatureDir
+    v0.6+: explicit feature folder (e.g. specs/_changes); skips the branch check.
 
 .PARAMETER Json
     Emit a structured JSON report instead of human-readable text.
 
 .EXAMPLE
     .\check-traceability.ps1
-    .\check-traceability.ps1 -Enforce
+    .\check-traceability.ps1 -WarnOnly
     .\check-traceability.ps1 -Json | ConvertFrom-Json
 #>
 
 [CmdletBinding()]
 param(
     [switch]$Enforce,
+    [switch]$WarnOnly,
     [switch]$Json,
+    [string]$FeatureDir,
     [switch]$Help
 )
 
 $ErrorActionPreference = 'Stop'
+$EnforceMode = -not $WarnOnly
 
 if ($Help) {
     Get-Help $PSCommandPath -Detailed
@@ -42,14 +54,24 @@ if ($Help) {
 
 $paths = Get-FeaturePathsEnv
 
-if (-not (Test-FeatureBranch -Branch $paths.CURRENT_BRANCH -HasGit:$paths.HAS_GIT)) {
-    exit 2
+if ($FeatureDir) {
+    if (-not (Test-Path -LiteralPath $FeatureDir -PathType Container)) {
+        Write-Output "ERROR: feature dir not found: $FeatureDir"
+        exit 2
+    }
+    $fdResolved = (Resolve-Path -LiteralPath $FeatureDir).Path
+    $traceability = Join-Path $fdResolved 'traceability.md'
+    $featureDirShown = $fdResolved
+} else {
+    if (-not (Test-FeatureBranch -Branch $paths.CURRENT_BRANCH -HasGit:$paths.HAS_GIT)) {
+        exit 2
+    }
+    $traceability = $paths.TRACEABILITY
+    $featureDirShown = $paths.FEATURE_DIR
 }
-
-$traceability = $paths.TRACEABILITY
 if (-not (Test-Path $traceability -PathType Leaf)) {
     if ($Json) {
-        @{ error = "traceability.md not found"; feature_dir = $paths.FEATURE_DIR } | ConvertTo-Json -Compress
+        @{ error = "traceability.md not found"; feature_dir = $featureDirShown } | ConvertTo-Json -Compress
     } else {
         Write-Output "ERROR: $traceability not found"
         Write-Output "Run /atomicspec.tasks first — traceability.md is generated there."
@@ -88,10 +110,27 @@ if (-not $mergeBase) {
 
 $changedSet = New-Object System.Collections.Generic.HashSet[string]
 
+# Run git with NUL-separated (-z), unquoted (core.quotepath=off) output and
+# return the records. UTF-8 decoding so non-ASCII paths survive PS 5.1.
+function Get-GitZRecords {
+    param([string[]]$GitArgs)
+    $prevEnc = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        $raw = (& git -c core.quotepath=off @GitArgs 2>$null) -join "`n"
+    } catch {
+        $raw = ''
+    } finally {
+        [Console]::OutputEncoding = $prevEnc
+    }
+    if (-not $raw) { return @() }
+    return @($raw -split "`0")
+}
+
 if ($mergeBase) {
-    $diffOutput = & git diff --name-only $mergeBase HEAD 2>$null
-    foreach ($line in $diffOutput) {
-        if ($line) { [void]$changedSet.Add($line.Trim()) }
+    foreach ($rec in (Get-GitZRecords @('diff', '--name-only', '-z', $mergeBase, 'HEAD'))) {
+        $p = $rec.Trim("`n")
+        if ($p) { [void]$changedSet.Add($p) }
     }
 } else {
     if (-not $Json) {
@@ -100,20 +139,18 @@ if ($mergeBase) {
 }
 
 # Add uncommitted changes too — these are files the AI just touched.
-# Handle rename rows specially: "R  src/old.ts -> src/new.ts" — we want the
-# destination (new) path, not the source.
-$statusOutput = & git status --porcelain 2>$null
-foreach ($line in $statusOutput) {
-    if (-not $line) { continue }
-    # Rename row
-    if ($line -match '^R\s+(?<src>.+?)\s+->\s+(?<dst>.+)$') {
-        [void]$changedSet.Add($Matches.dst.Trim())
-        continue
-    }
-    # Regular row: two-char status code + space + path
-    if ($line -match '^\s*\S+\s+(?<path>.+)$') {
-        [void]$changedSet.Add($Matches.path.Trim())
-    }
+# `status --porcelain -z -uall`: records are "XY <path>" (never quoted; every
+# untracked file inside a new folder listed individually). A rename/copy
+# (X or Y = R/C) is "XY <new>" followed by a separate "<old>" record, which is
+# skipped — the destination is the touched file.
+$skipNext = $false
+foreach ($rec in (Get-GitZRecords @('status', '--porcelain', '-z', '-uall'))) {
+    $r = $rec.Trim("`n")
+    if ($skipNext) { $skipNext = $false; continue }
+    if ($r.Length -lt 4) { continue }
+    $xy = $r.Substring(0, 2)
+    if ($xy -cmatch '^[RC]|^.[RC]') { $skipNext = $true }
+    [void]$changedSet.Add($r.Substring(3))
 }
 
 $changed = @($changedSet | Sort-Object)
@@ -156,6 +193,71 @@ $traceabilityText = Get-Content -LiteralPath $traceability -Raw
 $tableRowLines = ($traceabilityText -split "`n") | Where-Object { $_ -match '^\|' }
 $tableRows = ($tableRowLines -join "`n")
 
+# v0.6+ (R9): ad-hoc work outside the commands counts as mapped.
+#   1. specs/_defaults/adhoc-log.md - lines `date | provider | files | why`
+#      (optionally a markdown table row or bullet); files comma-separated.
+#   2. `## Files` section of any specs/**/changes/CH-*.md change record -
+#      bullet/table lines; the first `backticked` token, else the whole first
+#      table cell, else (bullets) the first word - a path containing spaces
+#      must be backticked in a bullet.
+function ConvertTo-ListedPath {
+    param([string]$Raw)
+    $p = $Raw.Replace('`', '').Replace('\', '/').Trim()
+    if ($p.StartsWith('./')) { $p = $p.Substring(2) }
+    return $p
+}
+
+$adhocSet = New-Object System.Collections.Generic.HashSet[string]
+$repoRootForAdhoc = $paths.REPO_ROOT
+$adhocLog = Join-Path $repoRootForAdhoc 'specs/_defaults/adhoc-log.md'
+if (Test-Path -LiteralPath $adhocLog -PathType Leaf) {
+    foreach ($rawLine in (Get-Content -LiteralPath $adhocLog -Encoding UTF8)) {
+        $line = $rawLine.Trim()
+        if ($line.StartsWith('- ') -or $line.StartsWith('* ')) { $line = $line.Substring(2) }
+        if ($line.StartsWith('|')) { $line = $line.Substring(1) }
+        $cols = $line -split '\|'
+        if ($cols.Count -lt 4) { continue }
+        foreach ($piece in ($cols[2] -split ',')) {
+            $f = ConvertTo-ListedPath $piece
+            if (-not $f -or $f -eq 'files' -or $f -eq 'file1' -or $f.StartsWith('-')) { continue }
+            [void]$adhocSet.Add($f)
+        }
+    }
+}
+$specsRoot = Join-Path $repoRootForAdhoc 'specs'
+if (Test-Path -LiteralPath $specsRoot -PathType Container) {
+    $chFiles = Get-ChildItem -LiteralPath $specsRoot -Recurse -File -Filter 'CH-*.md' -ErrorAction SilentlyContinue |
+               Where-Object { $_.Directory.Name -eq 'changes' }
+    foreach ($ch in $chFiles) {
+        $inFiles = $false
+        foreach ($rawLine in (Get-Content -LiteralPath $ch.FullName -Encoding UTF8)) {
+            if ($rawLine -match '^##\s+Files\s*$') { $inFiles = $true; continue }
+            if ($inFiles -and $rawLine -match '^##?\s') { $inFiles = $false }
+            if (-not $inFiles) { continue }
+            $line = $rawLine.Trim()
+            $isCell = $false
+            if ($line.StartsWith('- ') -or $line.StartsWith('* ')) {
+                $line = $line.Substring(2)
+            } elseif ($line.StartsWith('|')) {
+                $line = ($line.Substring(1) -split '\|')[0]
+                $isCell = $true
+            } else {
+                continue
+            }
+            if ($line -match '`([^`]*)`') {
+                $tok = $Matches[1]
+            } elseif ($isCell) {
+                $tok = $line
+            } else {
+                $tok = (($line.Trim()) -split '\s+')[0]
+            }
+            $tok = (ConvertTo-ListedPath $tok).TrimEnd(',').TrimEnd(':')
+            if (-not $tok -or $tok.StartsWith('-') -or $tok -eq 'File' -or $tok -eq 'Path') { continue }
+            [void]$adhocSet.Add($tok)
+        }
+    }
+}
+
 function Test-IsMapped {
     param([string]$Path)
     $normalized = $Path -replace '\\', '/'
@@ -169,6 +271,10 @@ function Test-IsMapped {
     # directory doesn't false-match a different foo.ts.
     $base = Split-Path -Leaf $normalized
     if ($tableRows.IndexOf("/$base", [System.StringComparison]::Ordinal) -ge 0) {
+        return $true
+    }
+    # Tier 3 (v0.6+, R9): exact path listed in adhoc-log.md or a CH-*.md `## Files`.
+    if ($adhocSet.Contains($normalized)) {
         return $true
     }
     return $false
@@ -199,8 +305,9 @@ if ($Json) {
         mapped   = $mapped
         exempt   = $exemptCount
         orphans  = $orphans
-        enforced = [bool]$Enforce
+        enforced = [bool]$EnforceMode
     } | ConvertTo-Json -Compress
+    if ($EnforceMode -and $orphans.Count -gt 0) { exit 1 }
 } else {
     Write-Output ""
     Write-Output "════════════════════════════════════════════════════════════"
@@ -225,13 +332,13 @@ if ($Json) {
         Write-Output "  3. Add the file's pattern to the exempt list (rare; document why)"
         Write-Output ""
 
-        if ($Enforce) {
-            Write-Output "BLOCKED: $($orphans.Count) orphan file(s) found and -Enforce is set."
+        if ($EnforceMode) {
+            Write-Output "BLOCKED: $($orphans.Count) orphan file(s) found (enforced by default; -WarnOnly to report only)."
             Write-Output "════════════════════════════════════════════════════════════"
             exit 1
         } else {
-            Write-Output "WARN-ONLY: orphans reported but not blocking (v0.2.0 default)."
-            Write-Output "Pass -Enforce to make this a hard failure in v0.2.1+."
+            Write-Output "WARN-ONLY: orphans reported but not blocking (-WarnOnly set)."
+            Write-Output "Drop -WarnOnly to make this a hard failure (the v0.6+ default)."
         }
     } else {
         Write-Output ""

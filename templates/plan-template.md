@@ -128,6 +128,15 @@
 **Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
 **Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
 
+<!--
+  v0.6+: written by /atomicspec.plan Phase 0.8 Step 8 for EVERY feature.
+  `check-prerequisites` (tasks phase) reads them: UI Feature = yes with
+  Flow Fidelity ≤ 2 requires screens.md; Flow Fidelity 1 also requires
+  user-flows.md + ia-map.md. Absent fields = legacy feature, not blocked.
+-->
+**UI Feature**: [yes | no]
+**Flow Fidelity**: [1 | 2 | 3 — use 3 when UI Feature is no]
+
 ## Tech Stack Approval
 
 <!--
@@ -273,6 +282,7 @@
 
 **Consent Status**: [derived / skipped-user-opted-out / skipped-non-interactive / migrated_v0.5]
 **Consent Provenance**: [human / accepted_recommendation / migrated_v0.5]
+**Test Approach**: [test_first / test_after] <!-- v0.6+: registry testing.approach, asked once in Phase 0.85 -->
 
 | Layer | Test Type | Tool (default) | Coverage | Task-Range Slot | Subagent / Source | Rationale |
 |-------|-----------|----------------|----------|-----------------|-------------------|-----------|
@@ -336,7 +346,7 @@
 ### Component Standards
 
 <!--
-  Rules that ALL components must follow. Enforced during code review.
+  Rules that ALL components must follow. Enforced by the conformance review (`/atomicspec.review`, implement Phase 8.3).
 -->
 
 | Standard              | Rule                                         |
@@ -362,6 +372,24 @@
 **Approved At**: [timestamp]
 **Revisions**: [none / list changes made during review]
 
+## Visual Direction
+
+<!--
+  v0.6+: filled during Phase 0.8 Step 3.5 (Visual Direction) for UI features.
+  The brief is project-level (specs/_defaults/design-brief.md); this section
+  records how THIS feature uses it. Under Context Pinning the implementer
+  never reads the brief — /atomicspec.tasks embeds a Design Slice per UI task.
+  Backend-only features: write "N/A - Backend Only".
+-->
+
+**Visual Direction Status**: [N/A - Backend Only | Used existing | Extended | Revised | New]
+**Brief**: `specs/_defaults/design-brief.md` | **Tokens**: `specs/_defaults/design-tokens.json`
+**Chosen Direction**: [name — palette names, display/body type pairing, signature element]
+**Source**: [design_system_import | user_samples | competitor_research | theme_description | mixed]
+**Impression**: [3–5 adjectives] | **Must NOT feel like**: [1–2 statements]
+**Approved By**: [awaiting user confirmation]
+**Approved At**: [timestamp]
+
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
@@ -380,6 +408,9 @@ specs/[###-feature]/
 ├── data-model.md        # Phase 1 output (/atomicspec.plan)
 ├── quickstart.md        # Phase 1 output (/atomicspec.plan)
 ├── contracts/           # Phase 1 output (/atomicspec.plan)
+├── screens.md           # Phase 1 output, UI features at Flow Fidelity ≤ 2 (v0.6+)
+├── user-flows.md        # Phase 1 output, Flow Fidelity 1 only (v0.6+)
+├── ia-map.md            # Phase 1 output, Flow Fidelity 1 only (v0.6+)
 │
 │   🆕 ATOMIC TRACEABILITY STRUCTURE (created by /atomicspec.tasks):
 │
@@ -446,6 +477,22 @@ ios/ or android/
 
 **Structure Decision**: [Document the selected structure and reference the real
 directories captured above]
+
+## Reuse Decisions
+
+<!--
+  v0.6+: filled in Phase 1 step 0, BEFORE data-model / contracts / screens are
+  generated. Inputs: specs/_inventory/inventory.yaml + specs/_inventory/features/*.yaml
+  (and a codebase grep when there is no inventory or coverage is partial).
+  One row per page / route / endpoint / component / service / store / DTO the
+  design introduces. GATE: no `New` row without a justification; overlap with an
+  existing purpose is resolved by the user (AskUserQuestion).
+  /atomicspec.tasks embeds the matching rows as each task's Reuse Context (Directive 8).
+-->
+
+| Artifact | Kind | Decision | Existing id / path | Justification |
+|----------|------|----------|--------------------|---------------|
+| [name] | [page/route/endpoint/component/service/store/dto] | [Reuse/Extend/New] | [inventory id or path / —] | [why — required for New] |
 
 ## Complexity Tracking
 

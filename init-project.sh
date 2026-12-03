@@ -98,7 +98,7 @@ if [[ "$AI_AGENT" == "claude" ]]; then
     # placeholder (v0.3+) with the selected agent. Without this substitution,
     # stamp-lifecycle would receive the literal "{{AGENT_NAME}}" string and
     # exit 5 (provider not in allowlist) -- breaking every command.
-    for cmd in specify plan tasks implement analyze analyze-competitors checklist clarify constitution registry taskstoissues cleanup; do
+    for cmd in specify plan tasks implement analyze analyze-competitors checklist clarify constitution registry taskstoissues cleanup review inventory change; do
         if [[ -f "$SOURCE_DIR/templates/commands/$cmd.md" ]]; then
             sed "s/{{AGENT_NAME}}/$AI_AGENT/g" "$SOURCE_DIR/templates/commands/$cmd.md" \
                 > "$TARGET_PATH/.claude/commands/atomicspec.$cmd.md"
@@ -193,6 +193,10 @@ echo "📚 Available commands:"
 echo "   /atomicspec.specify   - Create feature specification"
 echo "   /atomicspec.plan      - Create implementation plan"
 echo "   /atomicspec.tasks     - Generate atomic task files"
+echo "   /atomicspec.implement - Execute tasks (then visual + conformance review)"
+echo "   /atomicspec.review    - Review a built feature in a fresh context (v0.6)"
+echo "   /atomicspec.inventory - Build/refresh the project inventory (v0.6)"
+echo "   /atomicspec.change    - Small bug fix or change inside a feature (v0.6)"
 echo "   /atomicspec.implement - Execute with Context Pinning"
 echo "   /atomicspec.registry  - Discover and populate Project Defaults Registry"
 echo "   /atomicspec.cleanup   - Detect and remove orphaned code"

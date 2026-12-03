@@ -41,7 +41,7 @@ Each Phase 0 run appends a new `## Run <ISO 8601 UTC timestamp>` block containin
 ### Artifacts
 
 <!--
-  JSON output of `stamp-lifecycle status --artifact <path>` for every artifact
+  JSON output of `stamp-lifecycle status <path>` for every artifact
   inspected this run. Fenced code block, one JSON object per line.
 -->
 

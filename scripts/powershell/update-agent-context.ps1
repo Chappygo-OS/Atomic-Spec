@@ -338,6 +338,56 @@ function Update-ExistingAgentFile {
     return $true
 }
 
+# v0.6+: the `## Project Map (v0.6+)` pointer section. Lists only paths that
+# exist; without an inventory a hint to run /atomicspec.inventory is printed.
+function Get-ProjectMapLines {
+    $r = $REPO_ROOT
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('## Project Map (v0.6+)')
+    $lines.Add('')
+    $hasInv = Test-Path -LiteralPath (Join-Path $r 'specs/_inventory/inventory.yaml') -PathType Leaf
+    $fragDir = Join-Path $r 'specs/_inventory/features'
+    $hasFrag = (Test-Path -LiteralPath $fragDir -PathType Container) -and
+               [bool](Get-ChildItem -LiteralPath $fragDir -File -Filter '*.yaml' -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $hasMap = Test-Path -LiteralPath (Join-Path $r 'specs/_inventory/codebase-map.md') -PathType Leaf
+    if (Test-Path -LiteralPath (Join-Path $r 'specs/_defaults/registry.yaml') -PathType Leaf) { $lines.Add('- Registry: `specs/_defaults/registry.yaml`') }
+    if ($hasInv) { $lines.Add('- Inventory: `specs/_inventory/inventory.yaml`') }
+    if ($hasFrag) { $lines.Add('- Inventory fragments: `specs/_inventory/features/*.yaml`') }
+    if ($hasMap) { $lines.Add('- Codebase map: `specs/_inventory/codebase-map.md`') }
+    if (Test-Path -LiteralPath (Join-Path $r 'specs/_defaults/design-brief.md') -PathType Leaf) { $lines.Add('- Design brief (UI work): `specs/_defaults/design-brief.md`') }
+    if (Test-Path -LiteralPath (Join-Path $r 'specs/_defaults/design-tokens.json') -PathType Leaf) { $lines.Add('- Design tokens: `specs/_defaults/design-tokens.json`') }
+    if (Test-Path -LiteralPath (Join-Path $r 'specs/_defaults/adhoc-log.md') -PathType Leaf) { $lines.Add('- Ad-hoc log: `specs/_defaults/adhoc-log.md`') }
+    if (-not $hasInv -and -not $hasMap -and -not $hasFrag) {
+        $lines.Add('- No project inventory yet -- run `/atomicspec.inventory` to build it.')
+    }
+    $lines.Add('')
+    return $lines
+}
+
+# Replaces (or inserts) the Project Map section: just before the orientation
+# block (or the manual-additions markers, else at EOF). Never touches content
+# between the MANUAL ADDITIONS markers. Mirrors apply_project_map in the .sh.
+function Set-ProjectMap {
+    param([string]$TargetFile)
+    $map = Get-ProjectMapLines
+    $out = New-Object System.Collections.Generic.List[string]
+    $inMan = $false; $skip = $false; $done = $false
+    foreach ($line in (Get-Content -LiteralPath $TargetFile -Encoding UTF8)) {
+        if ($line -match '^<!-- MANUAL ADDITIONS START -->') { $inMan = $true }
+        if ($line -match '^<!-- MANUAL ADDITIONS END -->') { $inMan = $false }
+        if (-not $inMan -and $line -match '^## Project Map \(v0\.6\+\)\s*$') { $skip = $true; continue }
+        if ($skip -and ($line -match '^## ' -or $line -match '^<!-- ')) { $skip = $false }
+        if ($skip) { continue }
+        if (-not $inMan -and -not $done -and ($line -match '^<!-- ATOMIC-SPEC-ORIENTATION:v\d+:START -->' -or $line -match '^<!-- MANUAL ADDITIONS START -->')) {
+            foreach ($m in $map) { $out.Add($m) }
+            $done = $true
+        }
+        $out.Add($line)
+    }
+    if (-not $done) { $out.Add(''); foreach ($m in $map) { $out.Add($m) } }
+    Set-Content -LiteralPath $TargetFile -Value ($out -join [Environment]::NewLine) -Encoding utf8
+}
+
 function Update-AgentFile {
     param(
         [Parameter(Mandatory=$true)]
@@ -363,6 +413,8 @@ function Update-AgentFile {
             return $false
         }
     }
+    # v0.6+: refresh the Project Map pointer section (best-effort).
+    try { Set-ProjectMap -TargetFile $TargetFile } catch { Write-WarningMsg "Could not update Project Map section in ${TargetFile}: $_" }
     return $true
 }
 

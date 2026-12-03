@@ -1210,7 +1210,10 @@ def init(
         "",
         f"○ [cyan]/atomicspec.clarify[/] [bright_black](optional)[/bright_black] - Ask structured questions to de-risk ambiguous areas before planning (run before [cyan]/atomicspec.plan[/] if used)",
         f"○ [cyan]/atomicspec.analyze[/] [bright_black](optional)[/bright_black] - Cross-artifact consistency & alignment report (after [cyan]/atomicspec.tasks[/], before [cyan]/atomicspec.implement[/])",
-        f"○ [cyan]/atomicspec.checklist[/] [bright_black](optional)[/bright_black] - Generate quality checklists to validate requirements completeness, clarity, and consistency (after [cyan]/atomicspec.plan[/])"
+        f"○ [cyan]/atomicspec.checklist[/] [bright_black](optional)[/bright_black] - Generate quality checklists to validate requirements completeness, clarity, and consistency (after [cyan]/atomicspec.plan[/])",
+        f"○ [cyan]/atomicspec.review[/] - Conformance review of the built feature against spec, registry, design brief and inventory (runs inside [cyan]/atomicspec.implement[/]; re-run any time)",
+        f"○ [cyan]/atomicspec.inventory[/] - Build/refresh the project inventory (pages, routes, components, services and what each one is for)",
+        f"○ [cyan]/atomicspec.change[/] - Small bug fix or behavior change inside an existing feature, without a full spec"
     ]
     enhancements_panel = Panel("\n".join(enhancement_lines), title="Enhancement Commands", border_style="cyan", padding=(1,2))
     console.print()
@@ -1345,12 +1348,12 @@ def version():
 # templates. `atomicspec cost snapshot` — record a single-number cost snapshot
 # from any provider/source. `atomicspec efficiency report --advisory` — print
 # tier resolution + recent snapshots. All advisory in v0.4; per-feature
-# measurement lands in v0.4.1.
+# measurement lands in a later release.
 # =============================================================================
 
 cost_app = typer.Typer(
     name="cost",
-    help="Cost tracking (v0.4+). Advisory single-number snapshots; per-feature measurement lands in v0.4.1.",
+    help="Cost tracking (v0.4+). Advisory single-number snapshots; per-feature measurement lands in a later release.",
     add_completion=False,
 )
 efficiency_app = typer.Typer(
@@ -1491,7 +1494,7 @@ def cost_snapshot(
     lines.append("---")
     lines.append(
         "*Advisory data. This snapshot is not a per-turn measurement. "
-        "Per-feature measurement primitive lands in v0.4.1.*"
+        "Per-feature measurement primitive lands in a later release.*"
     )
     lines.append("")
     body = "\n".join(lines)
@@ -1524,7 +1527,7 @@ def efficiency_report(
     """Print the advisory tier map and recent cost snapshots.
 
     v0.4 supports `--advisory` only. Full per-feature measurement lands in
-    v0.4.1. Output is labeled "advisory only" so it never reads as
+    a later release. Output is labeled "advisory only" so it never reads as
     authoritative billing evidence.
     """
     show_banner()
@@ -1532,7 +1535,7 @@ def efficiency_report(
     if not advisory:
         console.print(
             "[yellow]v0.4 only supports `--advisory` mode.[/yellow] "
-            "Full measurement lands in v0.4.1."
+            "Full measurement lands in a later release."
         )
         console.print("Re-run: [cyan]atomicspec efficiency report --advisory[/cyan]")
         raise typer.Exit(1)
@@ -1540,7 +1543,7 @@ def efficiency_report(
     registry = load_registry()
     console.print(
         "[bold]Advisory tier resolution[/bold] "
-        "[dim](advisory only — measurement in v0.4.1)[/dim]"
+        "[dim](advisory only — measurement in a later release)[/dim]"
     )
     console.print()
 

@@ -178,6 +178,23 @@ _What we will NOT do in MVP, even if competitors do it:_
 
 ---
 
+## UI Patterns Summary
+
+<!--
+  Optional — v0.6+. Include only when UI benchmarking was enabled; delete otherwise.
+  Consumed by /atomicspec.plan Phase 0.8 Step 3.5 (Visual Direction) route (b).
+  Patterns only — never brand assets, copy, exact palette + type pairings, or
+  pixel-close layouts (legal guard).
+-->
+
+| Pattern | Seen at | Recommendation |
+|---------|---------|----------------|
+| [e.g. left rail + command palette] | [Competitor A, C] | [adopt / adapt / avoid — why] |
+| [e.g. inline empty-state CTA] | [Competitor B] | [...] |
+| [e.g. skeleton loading on tables] | [Most] | [table stakes — adopt] |
+
+---
+
 ## Gate Checklist (Station 03.4.5)
 
 - [ ] >= 5 direct competitors benchmarked
