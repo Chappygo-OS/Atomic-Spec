@@ -3,7 +3,7 @@ title: Quick Start
 description: Bootstrap a project with Atomic Spec in six steps — from constitution to implementation, all driven by slash commands inside your AI agent.
 category: Getting Started
 order: 20
-lastUpdated: 2026-04-29
+lastUpdated: 2026-12-03
 keywords:
   - quick start
   - quickstart
@@ -102,6 +102,14 @@ Then, use the `/atomicspec.implement` slash command to execute the plan.
 /atomicspec.implement
 ```
 
+When the tasks are done, `/atomicspec.implement` reviews the result. Features with screens get a **Visual Review**: screenshots, accessibility checks and your sign-off. Every feature gets a **Conformance Review** against the spec, the registry and the plan. To review again later in a fresh session, run:
+
+```markdown
+/atomicspec.review
+```
+
+> **Two more commands (v0.6+).** Adopting Atomic Spec on an existing codebase? Run `/atomicspec.inventory` first, so new features reuse what already exists instead of duplicating it. For a small bug fix or behaviour change inside an existing feature, use `/atomicspec.change` instead of a full spec.
+
 ## Detailed Example: Building Taskify
 
 Here's a complete example of building a team productivity platform:
@@ -164,7 +172,7 @@ Have your AI agent audit the implementation plan using `/atomicspec.analyze`:
 /atomicspec.analyze
 ```
 
-Finally, implement the solution:
+Finally, implement the solution. Taskify has screens, so the run ends with a Visual Review you approve, followed by the Conformance Review:
 
 ```bash
 /atomicspec.implement
@@ -176,6 +184,7 @@ Finally, implement the solution:
 - **Don't focus on tech stack** during specification phase
 - **Iterate and refine** your specifications before implementation
 - **Validate** the plan before coding begins
+- **Review** what was built against the spec before calling it done
 - **Let the AI agent handle** the implementation details
 
 ## Next Steps

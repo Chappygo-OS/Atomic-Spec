@@ -3,7 +3,7 @@ title: The Atomic Traceability Model
 description: A requirements traceability model for spec-driven development — every line of AI-written code traces back to intent through Nine Prime Directives, Knowledge Stations, and Context Pinning, a living traceability matrix AI agents cannot quietly subvert.
 category: Concepts
 order: 10
-lastUpdated: 2026-04-29
+lastUpdated: 2026-12-03
 keywords:
   - atomic traceability
   - requirements traceability
@@ -114,7 +114,7 @@ The key is treating specifications as the source of truth, with code as the gene
 
 ### Streamlining SDD with Commands
 
-The SDD methodology is significantly enhanced through three powerful commands that automate the specification → planning → tasking workflow:
+The SDD methodology is significantly enhanced through commands that automate the specification → planning → tasking → implementation → review workflow:
 
 #### The `/atomicspec.specify` Command
 
@@ -143,6 +143,21 @@ After a plan is created, this command analyzes the plan and related design docum
 2. **Task Derivation**: Converts contracts, entities, and scenarios into specific tasks
 3. **Parallelization**: Marks independent tasks `[P]` and outlines safe parallel groups
 4. **Output**: Writes a `tasks/` directory of individual `T-XXX-[name].md` task files in the feature directory, alongside `index.md` and `traceability.md`, ready for execution under Context Pinning (see Constitution Article IX, Directive 2: Atomic Injunction)
+
+#### The `/atomicspec.implement` and `/atomicspec.review` Commands (v0.6+)
+
+`/atomicspec.implement` executes the task files one at a time under Context Pinning, then checks the finished feature:
+
+1. **Visual Review** (features with a UI only — `/atomicspec.specify` records `**UI Surface**: yes|no` per feature): screenshots every screen, runs axe and a design-token lint, critiques against the design brief in a separate context, and asks you to sign off
+2. **Conformance Review**: checks the feature against the spec's requirements, the registry, the plan and the design brief. Every finding becomes a fix task, a recorded accepted deviation, a registry update, or a dismissal
+3. **Completion gate**: `check-review` blocks completion while a CRITICAL finding is open
+
+Run `/atomicspec.review` in a fresh session to re-review a built feature at any time.
+
+#### Supporting Commands (v0.6+)
+
+- **`/atomicspec.inventory`** builds or refreshes the project inventory (what every page, route, component and service is *for*), so new features reuse instead of duplicating. Run it once when adopting Atomic Spec on an existing codebase.
+- **`/atomicspec.change`** handles a bug fix or behaviour change inside an existing feature: a change record (current / expected / unchanged behaviour), a reproduce-first test proven to fail, and a scoped review — without a full spec.
 
 #### Example: Building a Chat Feature
 
