@@ -342,7 +342,7 @@ export default function Manual() {
 
           {/* Detail pane */}
           <div className="lg:col-span-8 lg:h-full">
-            <article className="relative flex h-full flex-col overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/60 p-8 backdrop-blur-sm">
+            <article className="relative flex h-full flex-col overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute right-0 top-0 p-8 opacity-5"

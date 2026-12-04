@@ -2,8 +2,11 @@
 /**
  * Header — site-wide top navigation.
  *
- * Phase 1: minimal logo + Home / Docs links, sticky with subtle backdrop blur.
- * Phase 2 will add the rest of the marketing nav (Features, Why, GitHub).
+ * A floating liquid-glass capsule (v0.6 site). The outer <header> is a
+ * transparent sticky strip of height --header-h; the capsule inside is the
+ * glass. In Chromium, src/lib/glass/engine.ts refracts the capsule's rim so
+ * page content bends as it scrolls under the edge; other browsers, reduced
+ * transparency, and devices that drop frames get frosted glass instead.
  */
 import { withBase } from '../../lib/url';
 
@@ -12,8 +15,12 @@ const docs = withBase('/docs');
 const icon = withBase('/atomic-spec-icon.jpg');
 ---
 
-<header class="sticky top-0 z-40 border-b border-white/5 bg-slate-950/70 backdrop-blur supports-[backdrop-filter]:bg-slate-950/50">
-  <nav class="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+<header class="pointer-events-none sticky top-0 z-40 flex h-[var(--header-h)] items-end px-3 sm:px-4">
+  <nav
+    id="site-bar"
+    class="lg-bar lg-light pointer-events-auto mx-auto flex h-12 w-full max-w-6xl items-center justify-between pl-3 pr-1.5 sm:pl-4"
+    data-glass-light
+  >
     <a
       href={home}
       class="group inline-flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-100"
@@ -48,3 +55,14 @@ const icon = withBase('/atomic-spec-icon.jpg');
     </ul>
   </nav>
 </header>
+
+<script>
+  import { attachLens, startPointerLight, startQualityGovernor } from '../../lib/glass/engine';
+
+  startQualityGovernor();
+  startPointerLight();
+  const bar = document.getElementById('site-bar');
+  if (bar) {
+    attachLens(bar, { id: 'bar-lens', bezel: 14, scale: -22, blur: 5, saturate: 1.5, mode: 'whole' });
+  }
+</script>
