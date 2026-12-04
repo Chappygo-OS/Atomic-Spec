@@ -26,6 +26,8 @@ const ORBITS: readonly Orbit[] = [
   { rotate: 120, color: 'var(--color-gate-open)', duration: 21, opacity: 0.55 },
 ];
 
+/** Tilt of the whole atom, in degrees. Baked into the SVG/orbits, not a CSS rotate (Firefox scroll cost). */
+const TILT = -8;
 const CX = 800;
 const CY = 500;
 const RX = 700;
@@ -84,7 +86,7 @@ export default function HeroBackdrop({ reduced }: { reduced: boolean }) {
             <path
               key={orbit.rotate}
               d={ORBIT_PATH}
-              transform={`rotate(${orbit.rotate} ${CX} ${CY})`}
+              transform={`rotate(${orbit.rotate + TILT} ${CX} ${CY})`}
               fill="none"
               stroke={orbit.color}
               strokeOpacity={orbit.opacity}
@@ -102,7 +104,7 @@ export default function HeroBackdrop({ reduced }: { reduced: boolean }) {
           <div
             key={orbit.rotate}
             className="hero-orbit"
-            style={{ rotate: `${orbit.rotate}deg`, '--t': `${orbit.duration}s`, color: orbit.color } as React.CSSProperties}
+            style={{ rotate: `${orbit.rotate + TILT}deg`, '--t': `${orbit.duration}s`, color: orbit.color } as React.CSSProperties}
           >
             <div className="hero-ex">
               <div className="hero-ey">

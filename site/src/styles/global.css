@@ -235,7 +235,9 @@ main#main {
   width: var(--aw);
   aspect-ratio: 16 / 10;
   translate: -50% -50%;
-  rotate: -8deg;
+  /* No CSS rotate here: Firefox re-rasterises a rotated layer this large on
+     every scroll frame (measured: 20+ frames over 50 ms while scrolling).
+     The tilt is baked into the SVG and the electron orbits instead. */
 }
 .hero-atom svg {
   width: 100%;
