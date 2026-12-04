@@ -174,96 +174,57 @@ main#main {
 }
 
 /* -----------------------------------------------------------------
- * HERO — "ORBITAL LENS" (v0.6 site)
+ * HERO BACKDROP + GLASS (v0.6 site, performance-first)
  *
- * The glass needs something behind it to bend. `.hero-backdrop` holds
- * drifting colour fields + an atom (HeroBackdrop.tsx). `.glass-live` turns
- * the hero card into near-clear glass with a pointer-driven specular and a
- * rim light. In Chromium, src/lib/glass/engine.ts refracts the card's rim
- * through four `.lens-strip`s and adds `.is-lensed`. Text legibility comes
- * from a scrim that is darkest in the middle of the card and clearest at the
- * rim, where the refraction is.
+ * An atom sits behind the hero card: three soft colour fields and three
+ * orbits, all static. The only motion is three small electrons moved by
+ * compositor-only transforms. No backdrop filters, no masks over animated
+ * layers, no pointer-driven repaints: the earlier liquid-glass version
+ * (SVG refraction, animated rim light) lagged on integrated GPUs.
  * ----------------------------------------------------------------- */
-@property --la {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 315deg;
-}
-
 .hero-backdrop {
   position: absolute;
   inset: 0;
   z-index: -10;
   overflow: hidden;
   pointer-events: none;
-  /* Fade into the page below so the hero has no hard bottom edge. */
-  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+}
+/* Fade into the page below with an overlay (cheaper than a mask). */
+.hero-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 70%, var(--color-surface-0) 100%);
 }
 .hero-backdrop[data-paused='true'] * {
   animation-play-state: paused !important;
 }
-/* When the card refracts only its rim (no blur over the middle), dim the
-   atom behind the text instead. A static mask is a cheap GPU op. */
-#hero:has(.is-lensed) .hero-backdrop,
-[data-glass='lite'] #hero .hero-backdrop {
-  mask-image:
-    linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%),
-    radial-gradient(ellipse 340px 220px at 50% 50%, rgb(0 0 0 / 0.3) 55%, #000 100%);
-  -webkit-mask-image:
-    linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%),
-    radial-gradient(ellipse 340px 220px at 50% 50%, rgb(0 0 0 / 0.3) 55%, #000 100%);
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
-}
-@media (max-width: 767px) {
-  #hero:has(.is-lensed) .hero-backdrop,
-  [data-glass='lite'] #hero .hero-backdrop {
-    mask-image:
-      linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%),
-      radial-gradient(ellipse 130px 200px at 50% 50%, rgb(0 0 0 / 0.3) 55%, #000 100%);
-    -webkit-mask-image:
-      linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%),
-      radial-gradient(ellipse 130px 200px at 50% 50%, rgb(0 0 0 / 0.3) 55%, #000 100%);
-  }
-}
 
-/* Slow motion advances in small steps (about 10 Hz for the fields, 20 Hz for
-   the precession): too fine to see, but most frames then change nothing
-   behind the glass, so the refraction filter doesn't have to re-run. */
 .hero-field {
   position: absolute;
   width: 62vmax;
   aspect-ratio: 1;
   border-radius: 9999px;
   opacity: 0.55;
-  will-change: transform;
 }
 .hero-field--iris {
   left: 12%;
   top: 8%;
+  translate: -50% -30%;
   background: radial-gradient(circle, color-mix(in oklch, var(--color-primary) 70%, transparent) 0%, transparent 62%);
-  animation: hero-drift-a 26s steps(260) infinite alternate;
 }
 .hero-field--cyan {
   right: 6%;
   top: 22%;
+  translate: 40% -20%;
   background: radial-gradient(circle, color-mix(in oklch, var(--color-secondary) 55%, transparent) 0%, transparent 60%);
-  animation: hero-drift-b 31s steps(310) infinite alternate;
 }
 .hero-field--emerald {
   left: 34%;
   bottom: -28%;
+  translate: -50% 0;
   background: radial-gradient(circle, color-mix(in oklch, var(--color-gate-open) 45%, transparent) 0%, transparent 58%);
-  animation: hero-drift-c 37s steps(370) infinite alternate;
 }
-.hero-field--iris    { translate: -50% -30%; }
-.hero-field--cyan    { translate: 40% -20%; }
-.hero-field--emerald { translate: -50% 0; }
-
-@keyframes hero-drift-a { to { transform: translate(8vw, 6vh) scale(1.08); } }
-@keyframes hero-drift-b { to { transform: translate(-10vw, 8vh) scale(0.92); } }
-@keyframes hero-drift-c { to { transform: translate(6vw, -10vh) scale(1.1); } }
 
 .hero-atom {
   /* Atom width; the electrons below derive their orbit from it. */
@@ -274,15 +235,13 @@ main#main {
   width: var(--aw);
   aspect-ratio: 16 / 10;
   translate: -50% -50%;
-  animation: hero-precess 160s steps(3200) infinite;
-  will-change: transform;
+  rotate: -8deg;
 }
 .hero-atom svg {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-@keyframes hero-precess { to { transform: rotate(360deg); } }
 
 /* Electrons. Each orbit is a zero-size point at the atom's centre, rotated
    like its SVG path; two nested sine-eased axes trace the ellipse
@@ -326,6 +285,7 @@ main#main {
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
+  will-change: transform;
   background: radial-gradient(
     circle closest-side,
     #fff 0 11%,
@@ -343,17 +303,15 @@ main#main {
   animation: none;
 }
 
-/* Near-clear glass. Base for every engine: light blur (Safari/Firefox, and
-   Chromium in lite mode). */
+/* Hero card: a static tinted surface. The dark centre keeps text readable
+   over the orbit lines without any blur. */
 .glass-hero.glass-live {
   position: relative;
-  --mx: 30%;
-  --my: 0%;
   background:
     linear-gradient(135deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015) 55%, rgb(255 255 255 / 0.04)),
-    radial-gradient(ellipse 72% 66% at 50% 50%, rgb(10 12 22 / 0.62), rgb(10 12 22 / 0.34) 78%, rgb(10 12 22 / 0.18));
-  backdrop-filter: blur(9px) saturate(1.7);
-  -webkit-backdrop-filter: blur(9px) saturate(1.7);
+    radial-gradient(ellipse 72% 66% at 50% 50%, rgb(10 12 22 / 0.78), rgb(10 12 22 / 0.55) 78%, rgb(10 12 22 / 0.4));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid rgb(255 255 255 / 0.10);
   border-radius: 2rem;
   box-shadow:
@@ -362,50 +320,14 @@ main#main {
     inset 0 0 40px rgb(255 255 255 / 0.03),
     0 30px 80px -24px rgb(0 0 0 / 0.7);
 }
-/* Chromium: the rim strips refract; the middle has no backdrop filter at all
-   (the atom behind it is dimmed by the mask above). Lite mode (device
-   dropping frames) drops every backdrop filter: same dimmed backdrop, and
-   the top bar becomes a more opaque tint. */
-.glass-hero.glass-live.is-lensed,
-[data-glass='lite'] .glass-hero.glass-live,
-[data-glass='lite'] .lg-bar {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.lens-strip {
-  position: absolute;
-  pointer-events: none;
-  z-index: 0;
-}
-.lens-strip--top    { border-radius: 2rem 2rem 0 0; }
-.lens-strip--bottom { border-radius: 0 0 2rem 2rem; }
 
 /* -----------------------------------------------------------------
- * GLASS LIGHT — shared by the hero, the top bar and the cards.
- * Specular sheen (::before) and a rim light (::after) whose bright side
- * faces the pointer. src/lib/glass/engine.ts sets --mx/--my/--la on the
- * element under the cursor and adds .is-lit. Without a pointer the light
- * rests top-left. No idle animation: nothing repaints when nothing moves.
+ * GLASS LIGHT — a fixed rim light (bright top-left, faint opposite),
+ * shared by the hero card, the top bar and the cards. Painted once.
  * ----------------------------------------------------------------- */
 .glass-live,
 .lg-light {
   position: relative;
-}
-.glass-live::before,
-.lg-light::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(var(--lg-spec-size, 460px) circle at var(--mx, 30%) var(--my, 0%), rgb(255 255 255 / var(--lg-spec, 0.13)), transparent 50%);
-}
-.lg-light::before {
-  opacity: 0;
-  transition: opacity var(--dur-state) var(--ease-fluid);
-}
-.lg-light.is-lit::before {
-  opacity: 1;
 }
 .glass-live::after,
 .lg-light::after {
@@ -417,7 +339,7 @@ main#main {
   pointer-events: none;
   opacity: var(--lg-rim, 1);
   background: conic-gradient(
-    from var(--la),
+    from 315deg,
     rgb(255 255 255 / 0.75),
     rgb(255 255 255 / 0.10) 14%,
     rgb(255 255 255 / 0.03) 32%,
@@ -430,25 +352,14 @@ main#main {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-/* Lite glass (device dropping frames): keep the light at rest. */
-[data-glass='lite'] .lg-light::before { opacity: 0; }
-[data-glass='lite'] .lg-bar { background-color: rgb(8 10 20 / 0.86); }
 
-/* -----------------------------------------------------------------
- * TOP BAR — a floating glass capsule. In Chromium the engine adds a
- * refracting rim (content bends as it scrolls under the edge); elsewhere,
- * and in lite mode, it is frosted glass.
- * ----------------------------------------------------------------- */
+/* Top bar — a floating capsule, near-opaque so it needs no blur. */
 .lg-bar {
-  --lg-spec: 0.10;
-  --lg-spec-size: 220px;
   --lg-rim: 0.7;
   --lg-rim-width: 1px;
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02)),
-    rgb(8 10 20 / 0.52);
-  backdrop-filter: blur(14px) saturate(1.6);
-  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)),
+    rgb(8 10 20 / 0.88);
   border-radius: 9999px;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.14),
@@ -456,15 +367,11 @@ main#main {
 }
 
 /* Feature card — repeated on the homepage (Directives, Solution, Problem,
-   Agents). Liquid glass without a backdrop filter: the cards sit on a still,
-   dark page, where a blur would look the same but cost a filter pass per
-   card on every scroll frame. The glass reads through the tint, the inner
-   highlight and the shared rim light + specular (`.lg-light`), which follow
-   the pointer. `contain` isolates per-card work so hovering one card never
-   repaints the others. */
+   Agents). Glass look without a backdrop filter: tint, inner highlight and
+   the shared fixed rim light (`.lg-light`). A blur here would cost a filter
+   pass per card on every scroll frame. `contain` isolates per-card work so
+   hovering one card never repaints the others. */
 .glass-card {
-  --lg-spec: 0.09;
-  --lg-spec-size: 340px;
   --lg-rim: 0.55;
   --lg-rim-width: 1px;
   background:
@@ -498,7 +405,6 @@ main#main {
    reserved for constitution-breach documentation. */
 .callout-gate-closed {
   background: color-mix(in oklch, var(--color-gate-closed) 12%, transparent);
-  backdrop-filter: blur(10px);
   border-left: 3px solid var(--color-gate-closed);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem;
@@ -506,7 +412,6 @@ main#main {
 
 .callout-gate-open {
   background: color-mix(in oklch, var(--color-gate-open) 10%, transparent);
-  backdrop-filter: blur(10px);
   border-left: 3px solid var(--color-gate-open);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem;
@@ -514,7 +419,6 @@ main#main {
 
 .callout-directive {
   background: color-mix(in oklch, var(--color-primary) 10%, transparent);
-  backdrop-filter: blur(10px);
   border-left: 3px solid var(--color-primary);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem;
@@ -602,8 +506,8 @@ main#main {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .glass-live::before,
-  .lg-light::before { display: none; }
+  .glass-live::after,
+  .lg-light::after { display: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {

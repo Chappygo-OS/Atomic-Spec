@@ -319,15 +319,15 @@ Status values: **Open** → **In progress (v0.6)** → **Closed in vX.Y.Z**.
   rule makes a test exist or fail before the code. No red-green step in
   `implement.md`. TDD exists only as a commented-out constitution example.
 
-## G-012 — Site liquid glass: refraction is Chromium-only (logged 2026-12-04)
+## G-012 — Site: liquid-glass refraction dropped for performance (logged 2026-12-04)
 
-**Status:** open (website only, no framework impact).
+**Status:** decided (website only, no framework impact).
 
-The homepage hero rim and the floating top bar refract through
-`backdrop-filter: url(#…)` (`site/src/lib/glass/engine.ts`). Only Chromium
-renders SVG backdrop filters, so Safari and Firefox get frosted glass without
-bending (WebKit bug 245510). Cards use tint + rim light with no backdrop filter
-by design (cost). A frame-pacing governor switches to "lite" glass when a
-device drops frames. Not yet checked on real Safari/Firefox or a physical
-phone. Planned follow-up: Stage 2 "Vibe → Spec" WebGL shader, which would
-refract in every browser.
+An SVG-refraction "liquid glass" hero and top bar (`backdrop-filter: url(#…)`)
+lagged on an integrated-GPU laptop, and badly without GPU acceleration, even
+with a frame-pacing fallback. The site now uses a static glass look: no
+backdrop filters anywhere on the homepage, static atom and colour fields, a
+fixed rim light, and only three small compositor-animated electrons. Measured
+headed at 1440x900 DPR 2: 138-145 fps idle, scrolling and pointer, with and
+without GPU acceleration. If refraction is revisited, it needs a WebGL
+approach behind a strict capability check (see the Stage 2 idea).

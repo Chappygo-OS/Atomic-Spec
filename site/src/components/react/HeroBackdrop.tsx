@@ -1,24 +1,14 @@
 /**
- * HeroBackdrop — the "Orbital Lens" background behind the hero glass (v0.6 site).
+ * HeroBackdrop — the atom behind the hero card (v0.6 site).
  *
- * Why it exists: glass only reads as glass when there is colour and structure
- * behind it to bend. The previous hero sat on an almost flat surface, so the
- * card looked like a grey box. This layer gives the lens something to refract:
+ * Three soft colour fields and three elliptical orbits (0° / 60° / 120°),
+ * all static, plus one "electron" per orbit travelling its path.
  *
- *   1. Three soft colour fields (iris / cyan / emerald) drifting slowly.
- *      Plain radial gradients, no `filter: blur()` — cheap to composite.
- *   2. An atom: three elliptical orbits at 0° / 60° / 120°, each carrying an
- *      "electron" that travels its path (CSS transforms, compositor-only).
- *      The whole atom precesses very slowly, in 20 Hz steps.
- *      The orbits are wider than the card, so they cross its rim and visibly
- *      kink where the glass lenses them.
- *
- * Motion policy:
- *   - Transform-only CSS animations. Slow drift/precession advance in small
- *     steps (10-20 Hz), so most frames change nothing behind the glass rim.
+ * Performance first (the earlier animated version lagged on integrated GPUs):
+ *   - The only motion is the three small electrons, moved by compositor-only
+ *     CSS transforms (global.css: .hero-orbit / .hero-ex / .hero-ey).
  *   - Paused while the hero is off-screen or the tab is hidden.
- *   - `prefers-reduced-motion`: everything static (no electrons travelling,
- *     no drift); the composition still reads as an atom.
+ *   - `prefers-reduced-motion`: electrons rest at the start of their orbit.
  *   - Decorative only: `aria-hidden`, `pointer-events: none`.
  */
 import { useEffect, useRef } from 'react';

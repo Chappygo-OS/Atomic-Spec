@@ -1,6 +1,6 @@
 /**
  * Hero — above-the-fold marketing landing (v0.4 liquid-glass redesign,
- * v0.6 "Orbital Lens": real backdrop + refracting rim + pointer light).
+ * v0.6: atom backdrop + static glass card, built for performance).
  *
  * Composition:
  *   1. `<section id="hero">` establishes an isolated stacking context so the
@@ -18,11 +18,9 @@
  * Motion policy (see design-research-motion.md):
  *   - Entry animations use var(--dur-narrative) 480ms + var(--ease-fluid).
  *   - Typewriter honors reduced-motion (paints the full string instantly).
- *   - The glass light (specular + rim) follows the pointer only with
- *     `(pointer: fine)` and no reduced-motion; otherwise it rests top-left.
- *   - Edge refraction is Chromium-only and runs only over the card's rim
- *     (see src/lib/glass/engine.ts); other engines get a light blur.
- *     Reduced transparency/contrast, or a device dropping frames, turn it off.
+ *   - Performance first: no backdrop filters, no pointer-driven repaints.
+ *     The card is a static tinted surface with a fixed rim light; the
+ *     only motion behind it is three small electrons (compositor-only).
  *
  * Deps: no framer-motion, no WebGL. Everything is native CSS,
  * WAAPI-free, and Tailwind 4 tokens sourced from global.css.
@@ -31,7 +29,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, Sparkles } from 'lucide-react';
 import { withBase } from '../../lib/url';
 import HeroBackdrop from './HeroBackdrop';
-import { HERO_LENS, LensStrips, useLiquidGlass } from './liquidGlass';
 
 const INSTALL_COMMAND = 'uv tool install atomic-spec';
 const EYEBROW = 'Nine rules. Seventeen agents. Zero drift.';
@@ -226,16 +223,14 @@ function InstallCommandCopy() {
 
 export default function Hero() {
   const reducedMotion = usePrefersReducedMotion();
-  const glassRef = useLiquidGlass<HTMLDivElement>(HERO_LENS);
 
   return (
     <section
       id="hero"
       // `isolate` locks the aurora's `-z-10` into this section's stacking
       // context so it can never leak behind the site-wide AnimatedBackground.
-      data-glass-light-scope=""
-      // -mt pulls the hero up under the floating glass top bar, so the bar
-      // floats over the atom instead of a flat strip of page background.
+      // -mt pulls the hero up under the floating top bar, so the bar floats
+      // over the atom instead of a flat strip of page background.
       className="relative isolate -mt-[var(--header-h)] flex min-h-[calc(90dvh+var(--header-h))] items-center justify-center overflow-hidden px-4 pb-24 pt-[calc(6rem+var(--header-h))] sm:pb-32 sm:pt-[calc(8rem+var(--header-h))]"
     >
       {/* Faint structural grid — masked at the edges so it fades gracefully
@@ -250,11 +245,8 @@ export default function Hero() {
 
       <div className="relative z-10 mx-auto w-full max-w-3xl">
         <div
-          ref={glassRef}
-          data-glass-light=""
           className="glass-hero glass-live px-6 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16"
         >
-          <LensStrips />
           <div className="relative z-[1] flex flex-col items-center gap-8 text-center">
             {/* Eyebrow — the elevator pitch in 5 words, mono-tinted so it
                 reads as a system tag rather than marketing copy. */}

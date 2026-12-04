@@ -55,8 +55,8 @@
   /* v0.6 perf pass: no `filter: blur(80px)` and no `mix-blend-mode`. The
      radial gradients already fade to transparent, so a blur on top was a
      costly no-op, and on a near-black page normal alpha looks the same as
-     `screen`. That matters because the glass top bar refracts what is
-     behind it: cheaper layers here = a cheaper filter there. */
+     `screen`. Blobs are static (no drift): a full-viewport animated layer
+     repaints on every frame, which lagged on integrated GPUs. */
   .blob {
     position: absolute;
     width: clamp(40vw, 50vmax, 80vw);
@@ -116,9 +116,8 @@
     }
   }
 
-  /* Lite glass (device dropping frames, see src/lib/glass/engine.ts): freeze. */
-  :global([data-glass='lite']) .blob {
-    animation-play-state: paused;
+  .blob {
+    animation: none !important;
   }
 
   @keyframes drift1 {
