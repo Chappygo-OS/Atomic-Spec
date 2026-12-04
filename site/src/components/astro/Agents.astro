@@ -86,7 +86,7 @@ const agents: Agent[] = [
     <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {
         agents.map((agent) => (
-          <article class="group relative rounded-xl border border-slate-800 bg-slate-900/40 p-6 backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-500/10">
+          <article class="glass-card lg-light group relative rounded-xl p-6 hover:border-emerald-500/40">
             <div class="absolute right-4 top-4 text-slate-700 transition-all duration-300 group-hover:-rotate-12 group-hover:scale-110 group-hover:text-emerald-400">
               <Icon name={agent.icon} class="h-5 w-5" />
             </div>
@@ -104,7 +104,7 @@ const agents: Agent[] = [
 
     <div class="mt-12 text-center">
       <p
-        class="inline-block rounded-full bg-slate-800/80 px-6 py-2 text-sm text-slate-300 backdrop-blur"
+        class="inline-block rounded-full bg-slate-800/80 px-6 py-2 text-sm text-slate-300"
       >
         Plus 16 more base subagents in <code class="font-mono text-emerald-300">.specify/subagents/</code>
         — and 157 mobile-specialized ones under <code class="font-mono text-emerald-300">mobile/</code>.

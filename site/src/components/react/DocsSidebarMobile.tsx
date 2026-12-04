@@ -147,8 +147,10 @@ export default function DocsSidebarMobile({ nav, currentPath }: DocsSidebarMobil
           the offscreen control. */}
       <div
         className={[
-          'sticky z-30 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur transition-transform duration-200 lg:hidden',
-          isTriggerVisible ? 'translate-y-0' : '-translate-y-full',
+          'sticky z-30 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur transition-[transform,opacity] duration-200 lg:hidden',
+          // Fade as well as slide: the floating top bar has gaps around it,
+          // so a bar parked behind it would show as a dark strip.
+          isTriggerVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0',
         ].join(' ')}
         style={{ top: 'var(--header-h, 3.5rem)' }}
         aria-hidden={isTriggerVisible ? undefined : true}

@@ -1,12 +1,13 @@
 /**
- * Hero — above-the-fold marketing landing (v0.4 liquid-glass redesign).
+ * Hero — above-the-fold marketing landing (v0.4 liquid-glass redesign,
+ * v0.6: atom backdrop + static glass card, built for performance).
  *
  * Composition:
  *   1. `<section id="hero">` establishes an isolated stacking context so the
  *      hero-local aurora cannot leak into the rest of the page.
- *   2. A single animated aurora sits behind the content: a conic gradient of
- *      iris + cyan at 8% opacity, softly rotating (~40s). Falls back to a
- *      static gradient under `prefers-reduced-motion`.
+ *   2. `HeroBackdrop` sits behind the content: drifting colour fields plus an
+ *      atom (three orbits with travelling electrons). It gives the glass
+ *      something to bend. Static under `prefers-reduced-motion`.
  *   3. All content lives inside a `.glass-hero` card — the visual-direction
  *      agent's rule "glass is the frame, never the content" means body text
  *      never sits directly on the animated aurora.
@@ -17,17 +18,17 @@
  * Motion policy (see design-research-motion.md):
  *   - Entry animations use var(--dur-narrative) 480ms + var(--ease-fluid).
  *   - Typewriter honors reduced-motion (paints the full string instantly).
- *   - Tilt is gated by `(pointer: fine)` AND reduced-motion — mobile and
- *     motion-sensitive users don't pay for an effect they can't (or won't) use.
- *   - Aurora rotates only when reduced-motion is off; the global reduced-motion
- *     rule in global.css also clamps its duration to 0.001ms as a safety net.
+ *   - Performance first: no backdrop filters, no pointer-driven repaints.
+ *     The card is a static tinted surface with a fixed rim light; the
+ *     only motion behind it is three small electrons (compositor-only).
  *
- * Deps: no framer-motion, no react-parallax-tilt. Everything is native CSS,
+ * Deps: no framer-motion, no WebGL. Everything is native CSS,
  * WAAPI-free, and Tailwind 4 tokens sourced from global.css.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, Sparkles } from 'lucide-react';
 import { withBase } from '../../lib/url';
+import HeroBackdrop from './HeroBackdrop';
 
 const INSTALL_COMMAND = 'uv tool install atomic-spec';
 const EYEBROW = 'Nine rules. Seventeen agents. Zero drift.';
@@ -134,54 +135,6 @@ function Typewriter({ text, speed = 40, delay = 0, className }: TypewriterViewPr
 }
 
 /**
- * Lightweight tilt — applies a small perspective rotateX/Y on mousemove, easing
- * back to neutral on mouseleave. Gated by:
- *   1. `(pointer: fine)` — no benefit on touch, just battery drain.
- *   2. `prefers-reduced-motion` — respect the user's motion preference.
- */
-function useTilt<T extends HTMLElement>(maxAngle = 3, enabled = true) {
-  const ref = useRef<T | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof window === 'undefined') return;
-    if (!enabled) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-
-    let rafId = 0;
-
-    function onMove(e: MouseEvent): void {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width;
-        const y = (e.clientY - rect.top) / rect.height;
-        const rotateY = (x - 0.5) * (maxAngle * 2);
-        const rotateX = -(y - 0.5) * (maxAngle * 2);
-        el.style.transform = `perspective(1400px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
-      });
-    }
-
-    function onLeave(): void {
-      cancelAnimationFrame(rafId);
-      if (!el) return;
-      el.style.transform = '';
-    }
-
-    el.addEventListener('mousemove', onMove);
-    el.addEventListener('mouseleave', onLeave);
-    return () => {
-      cancelAnimationFrame(rafId);
-      el.removeEventListener('mousemove', onMove);
-      el.removeEventListener('mouseleave', onLeave);
-    };
-  }, [maxAngle, enabled]);
-
-  return ref;
-}
-
-/**
  * Copy-to-clipboard pill paired with the literal install command. Developers
  * scan for the exact snippet — the copy strategist agreed to keep this
  * affordance alongside the primary CTA. Falls back to text selection if the
@@ -223,7 +176,7 @@ function InstallCommandCopy() {
         type="button"
         onClick={handleCopy}
         aria-label={`Copy install command: ${INSTALL_COMMAND}`}
-        className="group inline-flex min-h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-surface-1/60 px-4 py-3 font-mono text-xs text-text-muted backdrop-blur-sm transition-colors duration-[var(--dur-state)] ease-[var(--ease-fluid)] hover:border-primary/50 hover:text-text sm:w-auto sm:px-5 sm:text-sm"
+        className="group inline-flex min-h-[44px] w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-surface-1/60 px-4 py-3 font-mono text-xs text-text-muted transition-colors duration-[var(--dur-state)] ease-[var(--ease-fluid)] hover:border-primary/50 hover:text-text sm:w-auto sm:px-5 sm:text-sm"
       >
         <span className="flex min-w-0 items-center gap-2">
           <span
@@ -268,73 +221,17 @@ function InstallCommandCopy() {
   );
 }
 
-/**
- * Aurora — a single animated conic gradient behind the glass card. Uses design
- * tokens (iris primary + cyan secondary) so it stays on-palette. The wrapper
- * itself has `mix-blend-mode: screen` so it brightens the surface-0 body
- * without over-saturating it.
- *
- * Under `prefers-reduced-motion`, the global.css safety net collapses the
- * animation to 0.001ms — the aurora becomes a static gradient wash.
- * We also swap to a static conic frame here so its `transform` doesn't leave
- * the aurora in an arbitrary rotation from a mid-cycle collapse.
- */
-function HeroAurora({ reduced }: { reduced: boolean }) {
-  return (
-    <>
-      {/* Local keyframes — kept inline so this stays self-contained inside
-          Hero.tsx (no global.css edits needed). React 19 hoists <style> to
-          <head> at runtime. */}
-      <style>{`
-        @keyframes hero-aurora-rotate {
-          from { transform: translate(-50%, -50%) rotate(0deg) scale(1.2); }
-          to   { transform: translate(-50%, -50%) rotate(360deg) scale(1.2); }
-        }
-      `}</style>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-      >
-        <div
-          className="absolute left-1/2 top-1/2 aspect-square w-[90%] max-w-[1100px] rounded-full"
-          style={{
-            transform: 'translate(-50%, -50%)',
-            background:
-              'conic-gradient(from 0deg at 50% 50%, transparent 0deg, var(--color-primary) 40deg, transparent 120deg, transparent 200deg, var(--color-secondary) 240deg, transparent 320deg)',
-            // Perf pass: blur 90 → 56px (blur cost is O(r²), so ~2.6× cheaper)
-            // and width 140% → capped 1100px (smaller source texture to blur).
-            // Opacity nudged 0.12 → 0.16 to keep perceived weight after the
-            // radius shrink. The CSS review agent identified this element as
-            // the dominant per-frame cost above the fold — ~4-8 ms/frame at
-            // the old settings. This edit targets the O(r²) portion first.
-            filter: 'blur(56px)',
-            opacity: 0.16,
-            mixBlendMode: 'screen',
-            animation: reduced
-              ? 'none'
-              : 'hero-aurora-rotate 24s linear infinite',
-            willChange: reduced ? 'auto' : 'transform',
-            // Isolate the aurora's paint / layout / style work from the rest
-            // of the page — its rotation should never invalidate anything
-            // outside its own bounding box.
-            contain: 'layout paint style',
-          }}
-        />
-      </div>
-    </>
-  );
-}
-
 export default function Hero() {
   const reducedMotion = usePrefersReducedMotion();
-  const tiltRef = useTilt<HTMLDivElement>(3, !reducedMotion);
 
   return (
     <section
       id="hero"
       // `isolate` locks the aurora's `-z-10` into this section's stacking
       // context so it can never leak behind the site-wide AnimatedBackground.
-      className="relative isolate flex min-h-[90dvh] items-center justify-center overflow-hidden px-4 py-24 sm:py-32"
+      // -mt pulls the hero up under the floating top bar, so the bar floats
+      // over the atom instead of a flat strip of page background.
+      className="relative isolate -mt-[var(--header-h)] flex min-h-[calc(90dvh+var(--header-h))] items-center justify-center overflow-hidden px-4 pb-24 pt-[calc(6rem+var(--header-h))] sm:pb-32 sm:pt-[calc(8rem+var(--header-h))]"
     >
       {/* Faint structural grid — masked at the edges so it fades gracefully
           into the aurora rather than fighting with it. */}
@@ -344,23 +241,17 @@ export default function Hero() {
                    [mask-image:radial-gradient(ellipse_65%_55%_at_50%_40%,#000_60%,transparent_100%)]"
       />
 
-      <HeroAurora reduced={reducedMotion} />
+      <HeroBackdrop reduced={reducedMotion} />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl">
         <div
-          ref={tiltRef}
-          className="glass-hero px-6 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16 [transform-style:preserve-3d]"
-          style={{
-            transition: reducedMotion
-              ? 'none'
-              : `transform var(--dur-narrative) var(--ease-fluid)`,
-          }}
+          className="glass-hero glass-live px-6 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16"
         >
-          <div className="flex flex-col items-center gap-8 text-center">
+          <div className="relative z-[1] flex flex-col items-center gap-8 text-center">
             {/* Eyebrow — the elevator pitch in 5 words, mono-tinted so it
                 reads as a system tag rather than marketing copy. */}
             <div
-              className="fade-up inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface-2/60 px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-text-muted backdrop-blur-sm"
+              className="fade-up inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface-2/60 px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-text-muted"
               style={{ animationDelay: '0ms' }}
             >
               <Sparkles size={14} aria-hidden="true" style={{ color: 'var(--color-primary-soft)' }} />

@@ -119,7 +119,7 @@ export default function ContextPinning() {
 
           <div className="grid gap-8 md:grid-cols-2">
             <div
-              className={`relative overflow-hidden rounded-xl border-2 bg-[#0d1117]/90 text-left backdrop-blur-md transition-colors ${
+              className={`relative overflow-hidden rounded-xl border-2 bg-[#0d1117]/90 text-left transition-colors ${
                 isPinned
                   ? 'border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.1)]'
                   : 'border-red-500/50 shadow-[0_0_30px_rgba(239,68,68,0.1)]'
@@ -141,7 +141,7 @@ export default function ContextPinning() {
             </div>
 
             <div className="flex flex-col justify-center space-y-6 text-left">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6 backdrop-blur-sm">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6">
                 <h3 className="mb-4 font-bold text-white">
                   Read access{' '}
                   <span className="font-mono text-xs font-normal text-slate-500">

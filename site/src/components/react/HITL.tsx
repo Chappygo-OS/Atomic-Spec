@@ -179,7 +179,7 @@ export default function HITL() {
               role="tabpanel"
               id={`hitl-panel-${activeStep.id}`}
               aria-labelledby={`hitl-tab-${activeStep.id}`}
-              className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#0c0c0c]/90 font-mono text-sm leading-relaxed shadow-2xl backdrop-blur-xl"
+              className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#0c0c0c]/90 font-mono text-sm leading-relaxed shadow-2xl"
             >
               <div className="flex items-center gap-2 border-b border-slate-800 bg-[#1a1a1a]/90 px-4 py-2">
                 <span

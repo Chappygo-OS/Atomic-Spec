@@ -4,7 +4,7 @@
  * Sits behind everything (`-z-50`), `pointer-events-none`, `aria-hidden`.
  *
  * Performance notes (post-audit):
- *   - Each blob is a `blur(80px)` rectangle on a 50vw element. On a 390x844 phone
+ *   - (Historic) each blob was a `blur(80px)` rectangle on a 50vw element. On a 390x844 phone
  *     at DPR 3 that's ~12 MB of GPU compositor memory PER blob. With three blobs
  *     animating continuously, weak Androids start sweating.
  *   - Mitigations:
@@ -52,16 +52,17 @@
 </script>
 
 <style>
-  /* Blobs use `screen` (additive) so they brighten the slate-950 surface;
-     `overlay` collapses to dark against near-black backgrounds. */
+  /* v0.6 perf pass: no `filter: blur(80px)` and no `mix-blend-mode`. The
+     radial gradients already fade to transparent, so a blur on top was a
+     costly no-op, and on a near-black page normal alpha looks the same as
+     `screen`. Blobs are static (no drift): a full-viewport animated layer
+     repaints on every frame, which lagged on integrated GPUs. */
   .blob {
     position: absolute;
     width: clamp(40vw, 50vmax, 80vw);
     height: clamp(40vw, 50vmax, 80vw);
     border-radius: 9999px;
-    filter: blur(80px);
     opacity: 0.45;
-    mix-blend-mode: screen;
     will-change: transform;
     /* Animation play-state is driven by the visibilitychange handler above
        via the --bg-play-state CSS var. */
@@ -94,8 +95,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0.05;
-    mix-blend-mode: soft-light;
+    opacity: 0.035;
   }
 
   /* Mobile: drop the third blob, drop the noise filter, halve the blur,
@@ -109,12 +109,15 @@
     }
 
     .blob {
-      filter: blur(40px);
       opacity: 0.3;
       animation: none;
       transform: none;
       will-change: auto;
     }
+  }
+
+  .blob {
+    animation: none !important;
   }
 
   @keyframes drift1 {
