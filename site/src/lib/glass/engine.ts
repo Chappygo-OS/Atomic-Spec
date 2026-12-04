@@ -75,39 +75,83 @@ export function onQualityChange(fn: QualityListener): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Frames sampled per window. */
-const SAMPLE_FRAMES = 90;
+/** Length of one sampling window. Time-based: a stalled page must still get a verdict. */
+const SAMPLE_MS = 1200;
 /** A frame counts as dropped when it takes this many times the refresh interval. */
 const DROP_FACTOR = 1.6;
 /** Share of dropped frames in one window that counts as a strike. */
 const STRIKE_RATIO = 0.18;
 /** Share of dropped frames that downgrades immediately. */
 const SEVERE_RATIO = 0.35;
-const FIRST_SAMPLE_MS = 1500;
-const SAMPLE_EVERY_MS = 12000;
+/** Median frame time (ms) above which the page is too slow, whatever the refresh rate. */
+const SLOW_MEDIAN_MS = 24;
+/** Median frame time (ms) that means rAF is throttled, not that the page is slow. */
+const THROTTLED_MEDIAN_MS = 250;
+const FIRST_SAMPLE_MS = 400;
+const SAMPLE_EVERY_MS = 8000;
+
+export interface FrameVerdict {
+  /** Share of frames that missed at least one refresh. */
+  dropRatio: number;
+  /** Median frame time in ms. */
+  median: number;
+}
 
 /**
- * Measures frame pacing relative to the display's own refresh interval
- * (estimated as the 10th-percentile frame), so 60/120Hz screens and 30fps
+ * Judges a list of frame intervals (ms). The display's refresh interval is
+ * estimated as the 10th-percentile frame, so 60/120/144 Hz screens and 30fps
  * battery-saver caps are judged fairly: only *dropped* frames count.
  */
-function sampleWindow(onDone: (dropRatio: number) => void): void {
+export function judgeFrames(times: readonly number[]): FrameVerdict {
+  if (times.length === 0) return { dropRatio: 1, median: Infinity };
+  const sorted = [...times].sort((a, b) => a - b);
+  const refresh = Math.max(sorted[Math.floor(sorted.length * 0.1)], 4);
+  const dropped = times.filter((t) => t > refresh * DROP_FACTOR).length;
+  return { dropRatio: dropped / times.length, median: sorted[sorted.length >> 1] };
+}
+
+/** True when the verdict alone should switch to lite glass. */
+export function isSevere(v: FrameVerdict): boolean {
+  return v.median > SLOW_MEDIAN_MS || v.dropRatio >= SEVERE_RATIO;
+}
+
+/** Samples frames for SAMPLE_MS of wall time (not a frame count). */
+function sampleWindow(onDone: (v: FrameVerdict) => void): void {
   const times: number[] = [];
-  let last = -1;
+  const start = performance.now();
+  let last = start;
   const tick = (now: number): void => {
-    if (last >= 0) times.push(now - last);
+    times.push(now - last);
     last = now;
-    if (times.length < SAMPLE_FRAMES && document.visibilityState === 'visible') {
+    if (document.visibilityState !== 'visible') return; // hidden: discard
+    if (now - start < SAMPLE_MS) {
       requestAnimationFrame(tick);
       return;
     }
-    if (times.length < SAMPLE_FRAMES / 2) return; // tab hidden mid-sample: discard
-    const sorted = [...times].sort((a, b) => a - b);
-    const refresh = sorted[Math.floor(sorted.length * 0.1)];
-    const dropped = times.filter((t) => t > refresh * DROP_FACTOR).length;
-    onDone(dropped / times.length);
+    const verdict = judgeFrames(times);
+    // ~1 s frames = the browser is throttling rAF (window occluded or
+    // backgrounded while still reported visible), not a slow page: discard.
+    if (verdict.median > THROTTLED_MEDIAN_MS) return;
+    onDone(verdict);
   };
   requestAnimationFrame(tick);
+}
+
+/**
+ * Software rendering (GPU acceleration off, blocklisted GPU, remote desktop):
+ * every filter runs on the CPU, so refraction can never be afforded.
+ */
+function isSoftwareRendered(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+  } catch {
+    return true;
+  }
 }
 
 /** Starts the governor once per page. Safe to call from every component. */
@@ -121,7 +165,7 @@ export function startQualityGovernor(): void {
   } catch {
     stored = null;
   }
-  if (stored === 'lite') {
+  if (stored === 'lite' || isSoftwareRendered()) {
     setQuality('lite');
     return;
   }
@@ -134,9 +178,9 @@ export function startQualityGovernor(): void {
       setTimeout(run, SAMPLE_EVERY_MS);
       return;
     }
-    sampleWindow((ratio) => {
-      if (ratio >= SEVERE_RATIO) strikes += 2;
-      else if (ratio >= STRIKE_RATIO) strikes += 1;
+    sampleWindow((v) => {
+      if (isSevere(v)) strikes += 2;
+      else if (v.dropRatio >= STRIKE_RATIO) strikes += 1;
       else strikes = Math.max(0, strikes - 1);
       if (strikes >= 2) {
         setQuality('lite');
@@ -146,6 +190,21 @@ export function startQualityGovernor(): void {
     });
   };
   setTimeout(run, FIRST_SAMPLE_MS);
+  // Scrolling is when the lens costs most: re-check soon after a scroll starts.
+  let scrollCheck: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (scrollCheck || getQuality() === 'lite') return;
+      scrollCheck = setTimeout(() => {
+        sampleWindow((v) => {
+          if (isSevere(v) || v.dropRatio >= STRIKE_RATIO * 1.5) setQuality('lite');
+          scrollCheck = undefined;
+        });
+      }, 50);
+    },
+    { passive: true },
+  );
 }
 
 /* ------------------------------------------------------------------ */
