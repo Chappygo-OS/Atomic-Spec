@@ -277,10 +277,14 @@ export default function Manual() {
     >
       <div className="container mx-auto px-4">
         <div className="mb-12">
-          <h2 className="mb-4 text-3xl font-bold text-white md:text-4xl">
+          {/* Scroll reveal "stations power on" (global.css SCROLL REVEAL):
+              station groups slide in from the left, the detail pane from the
+              right. The nav is observed, not the groups: groups below its
+              scroll window are clipped and would never intersect. */}
+          <h2 data-reveal="title" className="mb-4 text-3xl font-bold text-white md:text-4xl">
             The Assembly Line Manual
           </h2>
-          <p className="max-w-2xl text-slate-400">
+          <p data-reveal="title" className="max-w-2xl text-slate-400">
             18 Knowledge Stations encode domain expertise as gate criteria. The AI stops
             guessing — it follows your engineering standard, station by station.
           </p>
@@ -295,11 +299,16 @@ export default function Manual() {
         >
           {/* Sidebar — scrollable, sticky phase headers */}
           <nav
+            data-reveal="rail"
             aria-label="Knowledge Stations"
             className="custom-scrollbar max-h-[60vh] space-y-6 overflow-y-auto pr-2 lg:col-span-4 lg:max-h-none lg:h-full"
           >
-            {phases.map((phase) => (
-              <div key={phase.title}>
+            {phases.map((phase, idx) => (
+              <div
+                key={phase.title}
+                data-reveal-part="group"
+                style={{ '--p': idx } as React.CSSProperties}
+              >
                 <h3 className="sticky top-0 z-10 ml-2 mb-1 border-b border-slate-800/50 bg-slate-950 py-2 text-xs font-bold uppercase tracking-wider text-emerald-500">
                   {phase.title}
                 </h3>
@@ -341,7 +350,7 @@ export default function Manual() {
           </nav>
 
           {/* Detail pane */}
-          <div className="lg:col-span-8 lg:h-full">
+          <div data-reveal="station" className="lg:col-span-8 lg:h-full">
             <article className="relative flex h-full flex-col overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
               <div
                 aria-hidden="true"
@@ -351,7 +360,7 @@ export default function Manual() {
               </div>
 
               <div className="relative z-10 flex h-full flex-col">
-                <header className="mb-6">
+                <header data-reveal-part="head" className="mb-6">
                   <p className="mb-4 inline-flex items-center gap-2 rounded border border-slate-700 bg-slate-800 px-3 py-1 font-mono text-xs text-slate-300">
                     <span>Station {activeStation.id}</span>
                     <span className="text-slate-600" aria-hidden="true">

@@ -37,7 +37,73 @@ import BuiltBy from '../components/react/BuiltBy.tsx';
   description="Atomic Spec brings governed spec-driven development to AI coding agents — a hardened fork of the GitHub Spec Kit ecosystem that turns unpredictable AI into a governed assembly line through nine Prime Directives, four HITL checkpoints, and atomic, context-pinned task files."
   hideBackground={true}
 >
+  <!-- Scroll reveal gate (src/lib/reveal.ts, global.css SCROLL REVEAL):
+       sections below the hero start hidden only when JS runs and motion is
+       allowed. Failsafe: if the reveal module never runs, show everything. -->
+  <script is:inline slot="head">
+    (function () {
+      var root = document.documentElement;
+      if (!('IntersectionObserver' in window)) return;
+      if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+      root.classList.add('js-reveal');
+      setTimeout(function () {
+        if (!window.__rvReady) root.classList.remove('js-reveal');
+      }, 3000);
+    })();
+  </script>
+
+  <!-- Hero intro, decided before first paint so content never flashes.
+       Plays once per session (add ?intro to the URL to replay), never under
+       reduced motion. The 4 s timeout is a failsafe: if the controller script
+       fails to load, the page still reveals itself. Class names and timings
+       are documented in src/lib/heroIntro.ts. -->
+  <script is:inline slot="head">
+    (function () {
+      try {
+        var force = /[?&]intro\b/.test(location.search);
+        if (!force && sessionStorage.getItem('as-intro-seen')) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        sessionStorage.setItem('as-intro-seen', '1');
+        var root = document.documentElement;
+        // Scale at which the whole atom fits the viewport. Mirrors global.css:
+        // atom width = min(130vw, 1700px); the tilted orbits span ~0.875 of
+        // that width and ~0.83 of it in height (SVG units 1400 x 1330 / 1600).
+        var w = root.clientWidth, h = root.clientHeight;
+        var aw = Math.min(1.3 * w, 1700);
+        var fit = Math.min((0.92 * w) / (0.875 * aw), (0.86 * h) / (0.83 * aw), 1);
+        root.style.setProperty('--intro-scale', fit.toFixed(3));
+        // `intro-played` stays for the page's lifetime (see global.css).
+        root.classList.add('intro', 'intro-played');
+        window.__asIntroFailsafe = setTimeout(function () {
+          root.classList.remove('intro', 'intro-settle', 'intro-reveal', 'intro-fast');
+        }, 4000);
+      } catch (e) {
+        /* Storage blocked: skip the intro. */
+      }
+    })();
+  </script>
+  <script>
+    import { runHeroIntro } from '../lib/heroIntro';
+    import { initReveal } from '../lib/reveal';
+    runHeroIntro();
+    initReveal();
+  </script>
+
   <Hero client:load />
+  <!-- Intro: centre the atom on the screen (not on the taller hero section),
+       measured as soon as the hero exists, before it is painted. It travels
+       back to its normal position while it grows (global.css "HERO INTRO"). -->
+  <script is:inline>
+    (function () {
+      var root = document.documentElement;
+      if (!root.classList.contains('intro')) return;
+      var atom = document.querySelector('#hero .hero-atom');
+      if (!atom) return;
+      var r = atom.getBoundingClientRect();
+      var dy = root.clientHeight / 2 - (r.top + r.height / 2 + scrollY);
+      root.style.setProperty('--intro-dy', Math.round(dy) + 'px');
+    })();
+  </script>
   <Problem />
   <Solution />
   <Directives />

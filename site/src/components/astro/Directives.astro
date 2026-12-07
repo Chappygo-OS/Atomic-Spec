@@ -14,9 +14,10 @@
  *   - Directive 9 (Orientation Read Surface) is the v0.3+ addition. Small
  *     emerald `NEW - v0.3+` pill in the top-right corner.
  *
- * Motion: cards fade up on entry with a 60ms stagger (via inline
- * animation-delay). Reduced-motion falls back to instant render courtesy
- * of the global @media (prefers-reduced-motion) rule in global.css.
+ * Scroll reveal "Article IX ratified" (global.css SCROLL REVEAL): cards
+ * press down into place in a diagonal wave (--i = row + column on the lg
+ * grid); card 03's seal stamps in after its card, card 09's NEW pill drops
+ * in last. Reduced motion: everything renders in place.
  */
 import { Icon } from 'astro-icon/components';
 import { withBase } from '../../lib/url';
@@ -89,11 +90,11 @@ const directives: Directive[] = [
 <section id="directives" class="relative overflow-hidden bg-transparent py-24">
   <div class="container relative z-10 mx-auto px-4">
     <header class="mb-16 text-center">
-      <p class="mb-2 font-mono text-sm font-semibold uppercase tracking-wider text-primary-soft">
+      <p data-reveal="title" class="mb-2 font-mono text-sm font-semibold uppercase tracking-wider text-primary-soft">
         Article IX
       </p>
-      <h2 class="text-3xl font-bold text-text md:text-4xl">The Nine Prime Directives</h2>
-      <p class="mx-auto mt-4 max-w-2xl text-text-muted">
+      <h2 data-reveal="title" class="text-3xl font-bold text-text md:text-4xl">The Nine Prime Directives</h2>
+      <p data-reveal="title" class="mx-auto mt-4 max-w-2xl text-text-muted">
         Non-negotiable rules every command enforces. Articles I-VIII of the constitution flex
         with your project; Article IX is invariant across every consumer of the framework.
       </p>
@@ -109,14 +110,16 @@ const directives: Directive[] = [
           const isNew = d.number === '09';
           return (
             <li
+              data-reveal="article"
               class:list={[
-                'glass-card lg-light fade-up relative p-6',
+                'glass-card lg-light relative p-6',
                 isLoadBearing && 'ring-1 ring-primary/30',
               ]}
-              style={`animation-delay: ${i * 60}ms;`}
+              style={`--i:${Math.floor(i / 3) + (i % 3)}`}
             >
               {isNew && (
                 <span
+                  data-reveal-part="pill"
                   class="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-gate-open/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-gate-open"
                   aria-label="New in v0.3 and later"
                 >
@@ -126,6 +129,7 @@ const directives: Directive[] = [
 
               <div class="mb-5 flex items-center gap-3">
                 <span
+                  data-reveal-part={isLoadBearing ? 'seal' : undefined}
                   class:list={[
                     'flex h-10 w-10 items-center justify-center rounded-full font-mono text-sm font-bold',
                     isLoadBearing ? 'bg-primary/20 text-primary-soft' : 'bg-primary/10 text-primary-soft',
@@ -135,7 +139,7 @@ const directives: Directive[] = [
                   {d.number}
                 </span>
                 {isLoadBearing && (
-                  <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-soft">
+                  <span data-reveal-part="label" class="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary-soft">
                     Load-bearing
                   </span>
                 )}

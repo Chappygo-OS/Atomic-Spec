@@ -13,9 +13,12 @@
  *   3. Registry enforcement — project defaults applied without asking
  *
  * Layout: three glass-card panels on `lg` with dashed-line + chevron
- * connectors between them (static below `lg`). Panels stagger-fade on
- * component load; connectors fade in after the panels have settled. All
- * motion respects the global prefers-reduced-motion collapse in global.css.
+ * connectors between them (static below `lg`).
+ *
+ * Scroll reveal "three moves" (global.css SCROLL REVEAL): panels slide in
+ * left to right with each dashed connector drawing before the next panel;
+ * inside a panel the icon chip snaps in, then the code block rises.
+ * "Humans approve." lights up last.
  *
  * The "The AI proposes. Humans approve." line — flagged by the copy audit
  * as one of the site's strongest — is preserved verbatim as the section's
@@ -115,14 +118,14 @@ function toneFor(kind: CodeKind | undefined): string {
   <div class="container mx-auto px-4">
     {/* Section header */}
     <div class="mx-auto mb-16 max-w-3xl text-center">
-      <p class="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-text-dim">
+      <p data-reveal="title" class="mb-4 font-mono text-[11px] uppercase tracking-[0.22em] text-text-dim">
         The mechanism
       </p>
-      <h2 class="text-3xl font-bold tracking-tight text-text md:text-4xl">
+      <h2 data-reveal="title" class="text-3xl font-bold tracking-tight text-text md:text-4xl">
         How Atomic Spec works,
         <span class="text-primary-soft">in three moves</span>.
       </h2>
-      <p class="mx-auto mt-5 max-w-2xl text-lg text-text-muted">
+      <p data-reveal="title" class="mx-auto mt-5 max-w-2xl text-lg text-text-muted">
         Not more instructions. Three enforced mechanisms the agent cannot
         re-interpret, cannot skip, cannot silently ignore.
       </p>
@@ -138,15 +141,12 @@ function toneFor(kind: CodeKind | undefined): string {
         {
           mechanisms.map((m, i) => (
             <>
-              <article
-                class="glass-card lg-light fade-up flex flex-col p-7"
-                style={`animation-delay: ${i * 80}ms`}
-              >
+              <article data-reveal="pipeline" class="glass-card lg-light flex flex-col p-7">
                 <div class="mb-5 flex items-center justify-between">
                   <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-text-dim">
                     {m.label}
                   </span>
-                  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/[0.14] text-primary-soft ring-1 ring-primary/25">
+                  <span data-reveal-part="chip" class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/[0.14] text-primary-soft ring-1 ring-primary/25">
                     <Icon name={m.icon} class="h-4 w-4" />
                   </span>
                 </div>
@@ -161,7 +161,7 @@ function toneFor(kind: CodeKind | undefined): string {
 
                 {/* Code fragment — solid --surface-0 background (never blur code,
                     per visual-direction agent §5 "Code block"). */}
-                <div class="mt-auto overflow-x-auto rounded-lg border border-border/70 bg-surface-0/80 p-4">
+                <div data-reveal-part="code" class="mt-auto overflow-x-auto rounded-lg border border-border/70 bg-surface-0/80 p-4">
                   <code class="block font-mono text-[12.5px] leading-6">
                     {m.code.map((line) => (
                       <span class={`block whitespace-pre ${toneFor(line.kind)}`}>
@@ -175,11 +175,11 @@ function toneFor(kind: CodeKind | undefined): string {
               {i < mechanisms.length - 1 && (
                 <div
                   aria-hidden="true"
-                  class="fade-up hidden items-center justify-center gap-1 text-text-dim lg:flex"
-                  style="animation-delay: 400ms"
+                  data-reveal="link"
+                  class="hidden items-center justify-center gap-1 text-text-dim lg:flex"
                 >
-                  <span class="block h-0 w-10 border-t border-dashed border-border-strong" />
-                  <Icon name="lucide:chevron-right" class="h-4 w-4" />
+                  <span data-reveal-part="rail" class="block h-0 w-10 border-t border-dashed border-border-strong" />
+                  <Icon name="lucide:chevron-right" data-reveal-part="chev" class="h-4 w-4" />
                 </div>
               )}
             </>
@@ -192,8 +192,8 @@ function toneFor(kind: CodeKind | undefined): string {
         "The AI proposes. Humans approve." one of the site's strongest lines
         — keep it verbatim as the section's closing statement. */}
     <div class="mx-auto mt-16 max-w-3xl text-center">
-      <p class="text-lg font-semibold tracking-tight text-text md:text-xl">
-        The AI proposes. Humans approve.
+      <p data-reveal="title" class="text-lg font-semibold tracking-tight text-text md:text-xl">
+        The AI proposes. <span data-reveal-ink>Humans approve.</span>
       </p>
       <a
         href={withBase('/docs/atomic-traceability-model')}

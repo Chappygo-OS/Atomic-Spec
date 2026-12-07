@@ -68,15 +68,21 @@ const agents: Agent[] = [
     icon: 'lucide:cpu',
   },
 ];
+
+/**
+ * Scroll reveal "matched dynamically" (global.css SCROLL REVEAL): cards land
+ * in a scrambled match order, each with an emerald hairline "matched" ping.
+ */
+const MATCH_ORDER = [0, 5, 2, 7, 1, 4, 6, 3];
 ---
 
 <section id="agents" class="border-t border-slate-800/50 bg-transparent py-24">
   <div class="container mx-auto px-4">
     <div class="mb-16 text-center">
-      <h2 class="mb-4 text-3xl font-bold text-white md:text-4xl">
+      <h2 data-reveal="title" class="mb-4 text-3xl font-bold text-white md:text-4xl">
         Specialized subagents. Matched dynamically.
       </h2>
-      <p class="mx-auto max-w-2xl text-slate-400">
+      <p data-reveal="title" class="mx-auto max-w-2xl text-slate-400">
         Generalist AI pretends to know every domain. Our specialists actually do. Subagents are
         discovered by scanning YAML frontmatter and matched to your feature's keywords — not
         hard-coded.
@@ -85,8 +91,12 @@ const agents: Agent[] = [
 
     <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {
-        agents.map((agent) => (
-          <article class="glass-card lg-light group relative rounded-xl p-6 hover:border-emerald-500/40">
+        agents.map((agent, i) => (
+          <article
+            data-reveal="agent"
+            style={`--i:${MATCH_ORDER[i % MATCH_ORDER.length]}`}
+            class="glass-card lg-light group relative rounded-xl p-6 hover:border-emerald-500/40"
+          >
             <div class="absolute right-4 top-4 text-slate-700 transition-all duration-300 group-hover:-rotate-12 group-hover:scale-110 group-hover:text-emerald-400">
               <Icon name={agent.icon} class="h-5 w-5" />
             </div>
@@ -104,6 +114,7 @@ const agents: Agent[] = [
 
     <div class="mt-12 text-center">
       <p
+        data-reveal="title"
         class="inline-block rounded-full bg-slate-800/80 px-6 py-2 text-sm text-slate-300"
       >
         Plus 16 more base subagents in <code class="font-mono text-emerald-300">.specify/subagents/</code>

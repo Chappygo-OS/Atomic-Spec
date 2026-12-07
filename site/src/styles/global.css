@@ -264,12 +264,15 @@ main#main {
   width: 0;
   height: 0;
 }
+/* --phase (0..T, random per load) shifts both axes equally, so the electron
+   starts somewhere else on the same ellipse. */
 .hero-ex {
   animation: hero-ex calc(var(--t) / 2) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  animation-delay: calc(var(--phase, 0s) * -1);
 }
 .hero-ey {
   animation: hero-ey calc(var(--t) / 2) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
-  animation-delay: calc(var(--t) * -0.25);
+  animation-delay: calc(var(--t) * -0.25 - var(--phase, 0s));
 }
 @keyframes hero-ex {
   from { transform: translateX(calc(var(--aw) * -0.4375)); }
@@ -303,6 +306,70 @@ main#main {
 }
 .hero-backdrop.is-reduced .hero-ey {
   animation: none;
+}
+
+/* Hero headline typewriter: the full text, invisible, reserves the final
+   size in the same grid cell as the typed text (see Hero.tsx). */
+.typewriter-sizer {
+  display: grid;
+}
+.typewriter-sizer::before {
+  content: attr(data-text);
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+.typewriter-text {
+  grid-area: 1 / 1;
+}
+
+/* -----------------------------------------------------------------
+ * HERO INTRO (first visit per session; timeline in src/lib/heroIntro.ts)
+ *
+ * `intro` (1 s): the atom is scaled down to fit the screen (--intro-scale,
+ * set by the head script in index.astro), alone, electrons spinning fast.
+ * `intro-settle` (0.5 s): it grows to its normal, overflowing size.
+ * `intro-reveal`: top bar and hero card fade in; below-the-fold sections
+ * just switch on (fading them costs frames in Firefox for nothing).
+ * The grow and the fade never overlap, for the same reason.
+ * ----------------------------------------------------------------- */
+html.intro:not(.intro-settle) .hero-atom {
+  scale: var(--intro-scale, 0.6);
+  /* Centred on the screen rather than on the hero (index.astro measures). */
+  translate: -50% calc(-50% + var(--intro-dy, 0px));
+}
+html.intro .hero-atom {
+  will-change: scale, translate;
+}
+html.intro-settle .hero-atom {
+  transition:
+    scale 0.5s cubic-bezier(0.65, 0, 0.35, 1),
+    translate 0.5s cubic-bezier(0.65, 0, 0.35, 1);
+}
+html.intro:not(.intro-settle) .hero-field {
+  opacity: 0.2;
+}
+html.intro-settle .hero-field {
+  transition: opacity 0.5s ease;
+}
+
+html.intro:not(.intro-reveal) :is(#site-bar, #hero > :not(.hero-backdrop), #main > :not(#hero), body > footer) {
+  opacity: 0;
+}
+html.intro-reveal :is(#site-bar, #hero > :not(.hero-backdrop)) {
+  transition: opacity 0.6s ease;
+}
+/* The card's own fade is the reveal: skip its staggered fade-ups, which
+   dropped Firefox to ~15 fps during the reveal (measured). Keyed on
+   `intro-played`, which is never removed, so they don't replay at cleanup. */
+html.intro-played .fade-up {
+  animation: none;
+}
+
+/* Skipped (scroll, key, click, tap): settle quickly. */
+html.intro-fast .hero-atom,
+html.intro-fast .hero-field,
+html.intro-fast :is(#site-bar, #hero > :not(.hero-backdrop)) {
+  transition-duration: 0.35s;
 }
 
 /* Hero card: a static tinted surface. The dark centre keeps text readable
@@ -428,8 +495,8 @@ main#main {
 
 /* -----------------------------------------------------------------
  * ENTRANCE ANIMATIONS — CSS keyframes only. Framer Motion would add
- * ~30 KB gzipped for what these four keyframes do. Use with
- * `[animation-delay:Nms]` Tailwind arbitrary classes for stagger.
+ * ~30 KB gzipped for what these keyframes do. Used by the hero; sections
+ * below it use SCROLL REVEAL instead.
  * ----------------------------------------------------------------- */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(12px); }
@@ -449,6 +516,168 @@ main#main {
 
 .fade-up    { animation: fade-up var(--dur-narrative) var(--ease-fluid) both; }
 .fade-scale { animation: fade-scale var(--dur-signature) var(--ease-fluid) both; }
+
+/* -----------------------------------------------------------------
+ * SCROLL REVEAL — first-view entrances (src/lib/reveal.ts).
+ *
+ * Each section has its own choreography (see its component header). State
+ * is the attribute data-reveal-state: absent (waiting) -> "in" -> "done".
+ * Hidden states apply only on screen, with motion allowed, after the head
+ * script set html.js-reveal. Only opacity / translate / scale / rotate
+ * move (compositor-only); [data-reveal-ink] is a one-off colour change on
+ * a single short word or phrase. "done" has no rules, so elements get
+ * their own transitions back (glass-card hover, Tailwind transition-*).
+ * Never nest [data-reveal] inside another [data-reveal].
+ * Must stay unlayered so it beats Tailwind utilities.
+ * ----------------------------------------------------------------- */
+:root {
+  --rv-step: 50ms;
+  --rv-dur: 420ms;
+  --rv-ease: var(--ease-fluid);
+  --rv-ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --rv-ease-halt: cubic-bezier(0.16, 1, 0.3, 1);
+  --rv-ease-line: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Transition contract: exists only while state = in. */
+html.js-reveal [data-reveal][data-reveal-state='in'] {
+  --d: calc(var(--n, 0) * var(--rv-step));
+  transition-property: opacity, translate, scale, rotate;
+  transition-duration: var(--rv-dur);
+  transition-timing-function: var(--rv-ease);
+  transition-delay: var(--d);
+}
+html.js-reveal [data-reveal-state='in'] [data-reveal-part] {
+  transition-property: opacity, translate, scale, rotate;
+  transition-duration: var(--part-dur, 320ms);
+  transition-timing-function: var(--part-ease, var(--rv-ease-halt));
+  transition-delay: calc(var(--d) + var(--part-at, 150ms) + var(--p, 0) * var(--part-step, 40ms));
+}
+html.js-reveal [data-reveal-state='in'] [data-reveal-ink] {
+  transition: color 360ms var(--rv-ease) calc(var(--d) + 280ms);
+}
+
+/* Variant tuning (read during "in"). */
+html.js-reveal [data-reveal='title']    { --rv-dur: 390ms; }
+html.js-reveal [data-reveal='drift']    { --rv-step: 60ms; --rv-dur: 510ms; --rv-ease: var(--rv-ease-settle); }
+html.js-reveal [data-reveal='pipeline'],
+html.js-reveal [data-reveal='link']     { --rv-step: 80ms; --rv-dur: 450ms; }
+html.js-reveal [data-reveal='article']  { --rv-step: 40ms; --rv-dur: 390ms; --rv-ease: var(--rv-ease-halt); }
+html.js-reveal [data-reveal='station']  { --rv-dur: 460ms; --rv-ease: var(--rv-ease-settle); }
+html.js-reveal [data-reveal='agent']    { --rv-step: 40ms; --rv-dur: 390ms; }
+html.js-reveal [data-reveal='terminal'] { --rv-dur: 480ms; --rv-ease: var(--rv-ease-settle); }
+html.js-reveal [data-reveal='pin']      { --rv-dur: 450ms; --rv-ease: var(--rv-ease-settle); }
+html.js-reveal [data-reveal='line']     { --rv-step: 80ms; --rv-dur: 680ms; --rv-ease: var(--rv-ease-line); transform-origin: left center; }
+html.js-reveal [data-reveal='phase']    { --rv-step: 80ms; --rv-dur: 340ms; }
+html.js-reveal [data-reveal='gate']     { --rv-step: 80ms; --rv-dur: 320ms; --rv-ease: var(--rv-ease-halt); }
+html.js-reveal [data-reveal='humans']   { --rv-dur: 460ms; --rv-ease: var(--rv-ease-settle); }
+
+html.js-reveal [data-reveal='drift'] [data-reveal-part='glyph']     { --part-at: 220ms; }
+html.js-reveal [data-reveal='pipeline'] [data-reveal-part='chip']   { --part-at: 120ms; }
+html.js-reveal [data-reveal='pipeline'] [data-reveal-part='code']   { --part-at: 200ms; --part-dur: 340ms; --part-ease: var(--rv-ease); }
+html.js-reveal [data-reveal='link'] [data-reveal-part='rail']       { --part-at: 60ms; --part-ease: var(--rv-ease-line); transform-origin: left center; }
+html.js-reveal [data-reveal='link'] [data-reveal-part='chev']       { --part-at: 270ms; --part-dur: 220ms; }
+html.js-reveal [data-reveal='article'] [data-reveal-part='seal']    { --part-at: 180ms; --part-dur: 340ms; }
+html.js-reveal [data-reveal='article'] [data-reveal-part='label']   { --part-at: 260ms; }
+html.js-reveal [data-reveal='article'] [data-reveal-part='pill']    { --part-at: 270ms; }
+html.js-reveal [data-reveal='rail'] [data-reveal-part='group']      { --part-at: 0ms; --part-step: 40ms; --part-dur: 390ms; --part-ease: var(--rv-ease-settle); }
+html.js-reveal [data-reveal='station'] [data-reveal-part='head']    { --part-at: 200ms; }
+html.js-reveal [data-reveal='halt'] [data-reveal-part='tab']        { --part-at: 0ms; --part-step: 70ms; --part-dur: 390ms; }
+html.js-reveal [data-reveal='terminal'] [data-reveal-part='approve'] { --part-at: 420ms; }
+html.js-reveal [data-reveal='pin'] [data-reveal-part='lock']        { --part-at: 280ms; --part-dur: 280ms; }
+html.js-reveal [data-reveal='access'] [data-reveal-part='card']     { --part-at: 0ms; --part-dur: 390ms; --part-ease: var(--rv-ease); }
+html.js-reveal [data-reveal='access'] [data-reveal-part='row']      { --part-at: 140ms; --part-step: 50ms; --part-dur: 280ms; }
+html.js-reveal [data-reveal='access'] [data-reveal-part='quote']    { --part-at: 330ms; --part-dur: 300ms; --part-ease: var(--rv-ease); }
+html.js-reveal [data-reveal='humans'] [data-reveal-part='monogram'] { --part-at: 180ms; }
+
+/* Waiting ("before") states: screen + motion allowed only. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.js-reveal [data-reveal]:not([data-reveal-state]) [data-reveal-ink] { color: var(--color-text-dim); }
+
+  html.js-reveal [data-reveal='title']:not([data-reveal-state]) { opacity: 0; translate: 0 14px; }
+
+  html.js-reveal [data-reveal='drift']:not([data-reveal-state]) { opacity: 0; translate: var(--dx, 0px) var(--dy, 20px); rotate: var(--r, 0deg); scale: 0.96; }
+  html.js-reveal [data-reveal='drift']:not([data-reveal-state]) [data-reveal-part='glyph'] { opacity: 0; scale: 0.6; rotate: -12deg; }
+
+  html.js-reveal [data-reveal='pipeline']:not([data-reveal-state]) { opacity: 0; translate: -18px 0; }
+  html.js-reveal [data-reveal='pipeline']:not([data-reveal-state]) [data-reveal-part='chip'] { opacity: 0; scale: 0.7; }
+  html.js-reveal [data-reveal='pipeline']:not([data-reveal-state]) [data-reveal-part='code'] { opacity: 0; translate: 0 8px; }
+  html.js-reveal [data-reveal='link']:not([data-reveal-state]) [data-reveal-part='rail'] { scale: 0 1; }
+  html.js-reveal [data-reveal='link']:not([data-reveal-state]) [data-reveal-part='chev'] { opacity: 0; translate: -6px 0; }
+
+  html.js-reveal [data-reveal='article']:not([data-reveal-state]) { opacity: 0; scale: 1.04; translate: 0 -6px; }
+  html.js-reveal [data-reveal='article']:not([data-reveal-state]) [data-reveal-part='seal'] { opacity: 0; scale: 0.55; }
+  html.js-reveal [data-reveal='article']:not([data-reveal-state]) [data-reveal-part='label'] { opacity: 0; translate: -6px 0; }
+  html.js-reveal [data-reveal='article']:not([data-reveal-state]) [data-reveal-part='pill'] { opacity: 0; translate: 0 -8px; scale: 0.9; }
+
+  html.js-reveal [data-reveal='rail']:not([data-reveal-state]) [data-reveal-part='group'] { opacity: 0; translate: -16px 0; }
+  html.js-reveal [data-reveal='station']:not([data-reveal-state]) { opacity: 0; translate: 24px 0; }
+  html.js-reveal [data-reveal='station']:not([data-reveal-state]) [data-reveal-part='head'] { opacity: 0; translate: 0 8px; }
+
+  html.js-reveal [data-reveal='agent']:not([data-reveal-state]) { opacity: 0; translate: 0 10px; scale: 0.97; }
+  /* "Matched" ping: 1px emerald hairline sweeping the top edge, then fading. */
+  html.js-reveal [data-reveal='agent']::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--color-gate-open), transparent);
+    transform-origin: left center;
+    opacity: 0;
+  }
+  html.js-reveal [data-reveal='agent']:not([data-reveal-state])::before { opacity: 1; scale: 0 1; }
+  html.js-reveal [data-reveal='agent'][data-reveal-state='in']::before {
+    transition:
+      scale 320ms var(--rv-ease-line) calc(var(--d) + 100ms),
+      opacity 240ms linear calc(var(--d) + 390ms);
+  }
+
+  html.js-reveal [data-reveal='halt']:not([data-reveal-state]) [data-reveal-part='tab'] { opacity: 0; translate: 0 18px; }
+  html.js-reveal [data-reveal='terminal']:not([data-reveal-state]) { opacity: 0; translate: 0 28px; scale: 0.985; }
+  html.js-reveal [data-reveal='terminal']:not([data-reveal-state]) [data-reveal-part='approve'] { opacity: 0; scale: 0.8; }
+
+  html.js-reveal [data-reveal='pin']:not([data-reveal-state]) { opacity: 0; translate: 0 -16px; scale: 1.035; }
+  html.js-reveal [data-reveal='pin']:not([data-reveal-state]) [data-reveal-part='lock'] { opacity: 0; rotate: -28deg; scale: 0.7; }
+  html.js-reveal [data-reveal='access']:not([data-reveal-state]) [data-reveal-part='card'] { opacity: 0; translate: 14px 0; }
+  html.js-reveal [data-reveal='access']:not([data-reveal-state]) [data-reveal-part='row'] { opacity: 0; translate: 10px 0; }
+  html.js-reveal [data-reveal='access']:not([data-reveal-state]) [data-reveal-part='quote'] { opacity: 0; }
+
+  html.js-reveal [data-reveal='line']:not([data-reveal-state]) { scale: 0 1; }
+  html.js-reveal [data-reveal='phase']:not([data-reveal-state]) { opacity: 0; translate: 0 14px; scale: 0.96; }
+  html.js-reveal [data-reveal='gate']:not([data-reveal-state]) { opacity: 0; translate: 0 -10px; scale: 0.7; }
+
+  html.js-reveal [data-reveal='humans']:not([data-reveal-state]) { opacity: 0; translate: calc(var(--side, 0) * 28px) 0; }
+  html.js-reveal [data-reveal='humans']:not([data-reveal-state]) [data-reveal-part='monogram'] { opacity: 0; scale: 0.8; }
+}
+
+/* Glass cards travel without their masked rim light and shadow, which then
+   fade on as each card settles ("done"). Measured in Firefox: moving a card
+   with both re-renders them every frame (~28% slow frames during card
+   reveals); without them, ~1%. Chromium is unaffected either way. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.js-reveal .lg-light[data-reveal]::after {
+    transition: opacity 360ms var(--ease-fluid);
+  }
+  html.js-reveal .lg-light[data-reveal]:not([data-reveal-state='done'])::after {
+    opacity: 0;
+  }
+  html.js-reveal .glass-card[data-reveal]:not([data-reveal-state='done']) {
+    box-shadow: none;
+  }
+}
+
+/* Reduced motion: nothing hides, nothing moves (also covers the OS setting
+   flipped mid-session after js-reveal was set). */
+@media (prefers-reduced-motion: reduce) {
+  html.js-reveal [data-reveal],
+  html.js-reveal [data-reveal] [data-reveal-part],
+  html.js-reveal [data-reveal] [data-reveal-ink] {
+    transition: none !important;
+  }
+}
 
 /* -----------------------------------------------------------------
  * SKIP-TO-CONTENT LINK — visually hidden until focused. Provides a
