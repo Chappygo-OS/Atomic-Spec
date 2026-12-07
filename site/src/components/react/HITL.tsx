@@ -131,25 +131,30 @@ export default function HITL() {
       <div className="container mx-auto px-4">
         <div className="grid items-start gap-12 lg:grid-cols-2">
           <div>
-            <h2 className="mb-6 text-3xl font-bold text-white md:text-4xl">
+            {/* Scroll reveal "this is where the AI stops" (global.css SCROLL
+                REVEAL): tabs shoot up and stop dead, the terminal rises, the
+                green approve pill (the human gate) appears last. */}
+            <h2 data-reveal="title" className="mb-6 text-3xl font-bold text-white md:text-4xl">
               This is where the AI stops.
             </h2>
-            <p className="mb-8 text-lg text-slate-400">
+            <p data-reveal="title" className="mb-8 text-lg text-slate-400">
               Most AI coding fails because the model makes silent decisions.{' '}
               <strong className="text-emerald-400">
                 HITL checkpoints flip that.
               </strong>{' '}
               The agent proposes, then{' '}
-              <strong className="text-amber-400">HALTS</strong>. You review. You approve. Only
+              <strong data-reveal-ink className="text-amber-400">HALTS</strong>. You review. You approve. Only
               then does it build.
             </p>
 
-            <div className="space-y-4" role="tablist" aria-label="HITL checkpoints">
+            <div data-reveal="halt" className="space-y-4" role="tablist" aria-label="HITL checkpoints">
               {steps.map((step, idx) => {
                 const isActive = idx === activeIndex;
                 return (
                   <button
                     key={step.id}
+                    data-reveal-part="tab"
+                    style={{ '--p': idx } as React.CSSProperties}
                     role="tab"
                     aria-selected={isActive}
                     aria-controls={`hitl-panel-${step.id}`}
@@ -174,7 +179,7 @@ export default function HITL() {
             </div>
           </div>
 
-          <div className="relative">
+          <div data-reveal="terminal" className="relative">
             <div
               role="tabpanel"
               id={`hitl-panel-${activeStep.id}`}
@@ -216,7 +221,7 @@ export default function HITL() {
                 aria-hidden="true"
                 className="flex items-center justify-end border-t border-slate-800 bg-[#1a1a1a]/90 px-4 py-3"
               >
-                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-lg">
+                <span data-reveal-part="approve" className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-lg">
                   <Play size={12} fill="currentColor" /> Approve &amp; continue
                 </span>
               </div>

@@ -65,21 +65,24 @@ export default function ContextPinning() {
       className="border-t border-slate-800/50 bg-transparent py-24 [content-visibility:auto] [contain-intrinsic-size:0_900px]"
     >
       <div className="container mx-auto px-4 text-center">
-        <h2 className="mb-6 text-3xl font-bold text-white md:text-4xl">
+        {/* Scroll reveal "pinned into place" (global.css SCROLL REVEAL): the
+            code panel presses down into place and its lock rotates shut; the
+            read-access rows click in one by one. */}
+        <h2 data-reveal="title" className="mb-6 text-3xl font-bold text-white md:text-4xl">
           Context Pinning — the pollution shield
         </h2>
-        <p className="mx-auto mb-12 max-w-2xl text-lg text-slate-400">
+        <p data-reveal="title" className="mx-auto mb-12 max-w-2xl text-lg text-slate-400">
           Conventional wisdom says AI needs more context. We disagree.{' '}
           <strong className="text-slate-200">Too much context causes drift.</strong> During
           implementation, the agent is{' '}
-          <em className="font-semibold not-italic text-emerald-400">
+          <em data-reveal-ink className="font-semibold not-italic text-emerald-400">
             architecturally prevented
           </em>{' '}
           from reading anything outside the current task file — by design.
         </p>
 
         <div className="mx-auto max-w-5xl">
-          <div className="mb-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-4">
+          <div data-reveal="title" className="mb-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-4">
             <span
               aria-hidden="true"
               className={`text-xs font-bold uppercase tracking-wider transition-colors ${
@@ -119,6 +122,7 @@ export default function ContextPinning() {
 
           <div className="grid gap-8 md:grid-cols-2">
             <div
+              data-reveal="pin"
               className={`relative overflow-hidden rounded-xl border-2 bg-[#0d1117]/90 text-left transition-colors ${
                 isPinned
                   ? 'border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.1)]'
@@ -131,7 +135,11 @@ export default function ContextPinning() {
                 }`}
               >
                 <span>{isPinned ? 'Context: pinned' : 'Context: polluted'}</span>
-                {isPinned ? <Lock size={14} aria-hidden /> : <Unlock size={14} aria-hidden />}
+                {isPinned ? (
+                  <Lock size={14} aria-hidden data-reveal-part="lock" />
+                ) : (
+                  <Unlock size={14} aria-hidden data-reveal-part="lock" />
+                )}
               </div>
               <pre className="overflow-x-auto p-6 font-mono text-sm">
                 <code className="text-slate-300">
@@ -140,8 +148,8 @@ export default function ContextPinning() {
               </pre>
             </div>
 
-            <div className="flex flex-col justify-center space-y-6 text-left">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6">
+            <div data-reveal="access" className="flex flex-col justify-center space-y-6 text-left">
+              <div data-reveal-part="card" className="rounded-xl border border-slate-800 bg-slate-950/60 p-6">
                 <h3 className="mb-4 font-bold text-white">
                   Read access{' '}
                   <span className="font-mono text-xs font-normal text-slate-500">
@@ -152,6 +160,8 @@ export default function ContextPinning() {
                   {constraints.map((row, idx) => (
                     <div
                       key={row.label}
+                      data-reveal-part="row"
+                      style={{ '--p': idx } as React.CSSProperties}
                       className={`flex justify-between ${
                         idx < constraints.length - 1 ? 'border-b border-slate-800 pb-2' : ''
                       }`}
@@ -170,7 +180,7 @@ export default function ContextPinning() {
                 </dl>
               </div>
 
-              <p className="text-sm italic text-slate-400">
+              <p data-reveal-part="quote" className="text-sm italic text-slate-400">
                 "Why forbid plan.md? Because if the AI sees 'future admin panel', it will try
                 to build it today. Pinning forces the agent to build only what this task needs
                 — and nothing else."

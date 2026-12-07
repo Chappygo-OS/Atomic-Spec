@@ -13,6 +13,10 @@
  * Static Astro. Layout uses a 4-column grid on lg+ with HITL badges floating
  * between phase cards. On mobile the grid stacks vertically and the badges
  * become inline pill chips between cards.
+ *
+ * Scroll reveal "the line runs" (global.css SCROLL REVEAL): the connecting
+ * line draws left to right, each phase card pops up as it arrives, and the
+ * amber HITL badges drop into the gaps like gates (--i interleaves them).
  */
 import { Icon } from 'astro-icon/components';
 
@@ -81,7 +85,7 @@ const hitlBadges = ['HITL #1', 'HITL #2', 'HITL #3'];
 
 <section id="workflow" class="bg-transparent py-24">
   <div class="container mx-auto px-4 text-center">
-    <h2 class="mb-12 text-3xl font-bold text-white md:text-4xl">The full Assembly Line</h2>
+    <h2 data-reveal="title" class="mb-12 text-3xl font-bold text-white md:text-4xl">The full Assembly Line</h2>
 
     <div class="mx-auto max-w-7xl">
       {/* Grid switches from stacked → 4-column at lg. HITL badges slot in between
@@ -90,6 +94,8 @@ const hitlBadges = ['HITL #1', 'HITL #2', 'HITL #3'];
         {/* Connecting line on desktop only — runs through the centre of the row. */}
         <div
           aria-hidden="true"
+          data-reveal="line"
+          style="--i:0"
           class="pointer-events-none absolute left-0 top-1/2 hidden h-1 w-full -translate-y-1/2 bg-slate-800/60 lg:block"
         >
         </div>
@@ -97,7 +103,10 @@ const hitlBadges = ['HITL #1', 'HITL #2', 'HITL #3'];
         {
           phases.map((phase, idx) => (
             <>
-              <article class="relative z-10 mx-auto w-full max-w-xs rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
+              <article
+                data-reveal="phase"
+                style={`--i:${idx * 2}`}
+                class="relative z-10 mx-auto w-full max-w-xs rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
                 <div
                   class={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border ${phase.accent.icon}`}
                 >
@@ -115,7 +124,10 @@ const hitlBadges = ['HITL #1', 'HITL #2', 'HITL #3'];
               </article>
 
               {idx < phases.length - 1 && (
-                <span class="relative z-20 mx-auto inline-block rounded-full border-4 border-slate-950 bg-amber-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                <span
+                  data-reveal="gate"
+                  style={`--i:${idx * 2 + 1}`}
+                  class="relative z-20 mx-auto inline-block rounded-full border-4 border-slate-950 bg-amber-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
                   {hitlBadges[idx]}
                 </span>
               )}
@@ -125,6 +137,7 @@ const hitlBadges = ['HITL #1', 'HITL #2', 'HITL #3'];
       </div>
 
       <div
+        data-reveal="title"
         class="mx-auto mt-12 inline-block max-w-2xl rounded-xl border border-slate-800 bg-slate-900/50 p-6"
       >
         <p class="text-sm text-slate-400">

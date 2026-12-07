@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, Sparkles } from 'lucide-react';
 import { withBase } from '../../lib/url';
 import HeroBackdrop from './HeroBackdrop';
+import { onIntroReveal } from '../../lib/heroIntro';
 
 const INSTALL_COMMAND = 'uv tool install atomic-spec';
 const EYEBROW = 'Nine rules. Seventeen agents. Zero drift.';
@@ -87,12 +88,19 @@ function useTypewriter({ text, speed = 40, delay = 0 }: TypewriterProps): string
       // animation, no flicker. This is the accessibility branch.
       return;
     }
-    // Client hydration finished; kick off the animation.
+    // Client hydration finished; kick off the animation — after the
+    // first-visit intro reveals the card, so the typing isn't hidden.
     setDisplay('');
     setIndex(0);
     setArmed(false);
-    const t = setTimeout(() => setArmed(true), delay);
-    return () => clearTimeout(t);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = onIntroReveal(() => {
+      t = setTimeout(() => setArmed(true), delay);
+    });
+    return () => {
+      unsubscribe();
+      if (t) clearTimeout(t);
+    };
   }, [delay, reduced, text]);
 
   useEffect(() => {
@@ -118,18 +126,25 @@ function Typewriter({ text, speed = 40, delay = 0, className }: TypewriterViewPr
   // Hide the caret once typing finishes — leaving it blinking forever makes
   // the headline read as broken.
   const done = display === text && text.length > 0;
+  // `.typewriter-sizer` (global.css) lays the full text invisibly in the
+  // same grid cell via ::before (not page text, so the headline isn't
+  // duplicated for search engines). The headline always occupies its final
+  // size: no layout shift while typing (on phones the empty headline was
+  // shorter than the full one) and a stable hero height for the intro.
   return (
-    <span className={className}>
-      {display}
-      {!done && (
-        <span
-          className="ml-1 inline-block w-[0.08em] animate-pulse text-primary-soft"
-          aria-hidden="true"
-          style={{ color: 'var(--color-primary-soft)' }}
-        >
-          |
-        </span>
-      )}
+    <span className={`typewriter-sizer ${className ?? ''}`} data-text={text}>
+      <span className="typewriter-text">
+        {display}
+        {!done && (
+          <span
+            className="ml-1 inline-block w-[0.08em] animate-pulse text-primary-soft"
+            aria-hidden="true"
+            style={{ color: 'var(--color-primary-soft)' }}
+          >
+            |
+          </span>
+        )}
+      </span>
     </span>
   );
 }

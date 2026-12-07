@@ -88,6 +88,19 @@ const ogImage = Astro.site
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content="Atomic Spec — interlocking orbital paths around a central nucleus, the Atomic Spec brand mark" />
+
+    <!-- Hero electrons start at a random point of their orbit on each load
+         (HeroBackdrop reads --hero-phase-N). Any phase works: the animations
+         loop, so a delay past one period just wraps around. -->
+    <script is:inline>
+      (function () {
+        var s = document.documentElement.style;
+        for (var i = 0; i < 3; i++) s.setProperty('--hero-phase-' + i, (Math.random() * 30).toFixed(2) + 's');
+      })();
+    </script>
+
+    <!-- Page-specific head content (e.g. the home page's pre-paint intro script). -->
+    <slot name="head" />
   </head>
 
   <body class="text-slate-200">

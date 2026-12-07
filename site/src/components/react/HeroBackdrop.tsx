@@ -8,6 +8,7 @@
  *   - The only motion is the three small electrons, moved by compositor-only
  *     CSS transforms (global.css: .hero-orbit / .hero-ex / .hero-ey).
  *   - Paused while the hero is off-screen or the tab is hidden.
+ *   - Each electron starts at a random point of its orbit on every load.
  *   - `prefers-reduced-motion`: electrons rest at the start of their orbit.
  *   - Decorative only: `aria-hidden`, `pointer-events: none`.
  */
@@ -100,11 +101,21 @@ export default function HeroBackdrop({ reduced }: { reduced: boolean }) {
             (two sine-eased axes trace the ellipse). Unlike SMIL, this needs no
             main-thread work or SVG repaint per frame. Under reduced motion
             they rest at the start of their orbit. */}
-        {ORBITS.map((orbit) => (
+        {ORBITS.map((orbit, i) => (
           <div
             key={orbit.rotate}
             className="hero-orbit"
-            style={{ rotate: `${orbit.rotate + TILT}deg`, '--t': `${orbit.duration}s`, color: orbit.color } as React.CSSProperties}
+            style={
+              {
+                rotate: `${orbit.rotate + TILT}deg`,
+                '--t': `${orbit.duration}s`,
+                // Random start position per load: --hero-phase-N is set before
+                // first paint by BaseLayout's head script (root-level, so the
+                // static SSR markup stays identical and hydration never fights it).
+                '--phase': `var(--hero-phase-${i}, 0s)`,
+                color: orbit.color,
+              } as React.CSSProperties
+            }
           >
             <div className="hero-ex">
               <div className="hero-ey">
